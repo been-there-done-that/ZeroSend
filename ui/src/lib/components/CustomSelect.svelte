@@ -64,6 +64,7 @@
     bind:this={container}
     on:keydown={handleKeyDown}
     role="combobox"
+    tabindex="-1"
     aria-expanded={isOpen}
     aria-haspopup="listbox"
     aria-controls="select-listbox"
@@ -95,6 +96,8 @@
                            {option.disabled ? 'opacity-30 cursor-not-allowed grayscale' : 'hover:bg-indigo-500/5 text-foreground hover:text-indigo-600'}
                            {value === option.value ? 'bg-indigo-500/5 text-indigo-600 font-semibold' : ''}"
                     on:click={() => select(option)}
+                    on:keydown={(e) => e.key === 'Enter' && select(option)}
+                    tabindex="0"
                 >
                     <span class="truncate">{option.label}</span>
                     {#if value === option.value}

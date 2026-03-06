@@ -142,6 +142,8 @@
                            {option.disabled ? 'opacity-30 cursor-not-allowed grayscale' : 'hover:bg-indigo-500/5 text-foreground hover:text-indigo-600'}
                            {value === option.value ? 'bg-indigo-500/5 text-indigo-600 font-semibold' : ''}"
                     on:click={() => select(option)}
+                    on:keydown={(e) => e.key === 'Enter' && select(option)}
+                    tabindex="0"
                 >
                     <span class="truncate">{option.label}</span>
                     {#if value === option.value}
@@ -153,8 +155,11 @@
             {#if allowCustom && searchQuery && !options.find(o => o.label.toLowerCase() === searchQuery.toLowerCase())}
                 <li
                     role="option"
+                    aria-selected={value === searchQuery}
                     class="group flex items-center justify-between px-3 py-2 text-[13px] cursor-pointer transition-colors hover:bg-indigo-500/5 text-indigo-600 italic border-t border-border-subtle mt-1"
                     on:click={() => { value = searchQuery; isOpen = false; }}
+                    on:keydown={(e) => { if (e.key === 'Enter') { value = searchQuery; isOpen = false; } }}
+                    tabindex="0"
                 >
                     <span class="truncate pr-2">Create "{searchQuery}"</span>
                 </li>

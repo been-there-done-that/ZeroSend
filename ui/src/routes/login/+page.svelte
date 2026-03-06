@@ -177,8 +177,8 @@
     <!-- Footer -->
     <div class="mt-8 text-center text-[11px] text-muted-foreground">
         By signing in, you agree to ZeroSend
-        <a href="#" class="underline hover:text-foreground ml-1">Terms of Service</a> and 
-        <a href="#" class="underline hover:text-foreground ml-1">Privacy Policy</a>.
+        <a href="/terms" class="underline hover:text-foreground ml-1">Terms of Service</a> and 
+        <a href="/privacy" class="underline hover:text-foreground ml-1">Privacy Policy</a>.
     </div>
 </div>
 
@@ -422,21 +422,4 @@
         to { transform: rotate(360deg); }
     }
 
-    /* ── Footer ── */
-    .login-footer {
-        margin-top: 1.5rem;
-        font-size: 0.7rem;
-        color: var(--theme-fg-tertiary);
-        text-align: center;
-    }
-    .footer-link {
-        color: var(--theme-fg-primary);
-        text-decoration: underline;
-        text-underline-offset: 2px;
-        font-weight: 500;
-        transition: color 0.15s;
-    }
-    .footer-link:hover {
-        color: var(--theme-accent-primary);
-    }
 </style>

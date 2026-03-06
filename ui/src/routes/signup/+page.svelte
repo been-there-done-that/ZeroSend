@@ -208,27 +208,18 @@
 			</div>
 
 			<!-- Submit -->
-			<button type="submit" disabled={isSubmitting} class="submit-btn">
+			<button
+				type="submit"
+				disabled={isSubmitting || !isPasswordValid}
+				class="submit-btn"
+			>
 				{#if isSubmitting}
 					<svg class="spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-						<circle
-							class="spinner-track"
-							cx="12"
-							cy="12"
-							r="10"
-							stroke="currentColor"
-							stroke-width="4"
-						></circle>
-						<path
-							class="spinner-fill"
-							fill="currentColor"
-							d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-						></path>
+						<circle class="spinner-track" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+						<path class="spinner-fill" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
 					</svg>
-					SIGNING UP...
-				{:else}
-					SIGN UP
 				{/if}
+				Create account
 			</button>
 		</form>
 	</div>
@@ -236,9 +227,10 @@
 	<!-- Footer -->
 		<div class="mt-8 text-[11px] text-muted-foreground text-center">
 		By signing in, you agree to ZeroSend
-		<a href="#" class="underline hover:text-foreground ml-1">Terms of Service</a> and 
-		<a href="#" class="underline hover:text-foreground ml-1">Privacy Policy</a>.
+		<a href="/terms" class="underline hover:text-foreground ml-1">Terms of Service</a> and 
+		<a href="/privacy" class="underline hover:text-foreground ml-1">Privacy Policy</a>.
 		</div>
+</div>
 
 <style>
 	/* ── Layout ── */
@@ -516,25 +508,7 @@
 		}
 	}
 
-	/* ── Footer ── */
-	.login-footer {
-		margin-top: 1.5rem;
-		font-size: 0.7rem;
-		color: var(--theme-fg-tertiary);
-		text-align: center;
-	}
-	.footer-link {
-		color: var(--theme-fg-primary);
-		text-decoration: underline;
-		text-underline-offset: 2px;
-		font-weight: 500;
-		transition: color 0.15s;
-	}
-	.footer-link:hover {
-		color: var(--theme-accent-primary);
-	}
-
-	.pw-rule.pass .pw-icon {
-		@apply scale-110 text-green-600;
+	.pw-rule.pass {
+		color: var(--color-foreground);
 	}
 </style>

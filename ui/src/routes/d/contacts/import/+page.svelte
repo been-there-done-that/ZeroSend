@@ -303,7 +303,11 @@
                             class="w-full border-2 border-dashed border-border-subtle rounded-xl p-8 flex flex-col items-center justify-center text-center hover:border-muted-foreground hover:bg-hover/30 transition-all cursor-pointer group disabled:opacity-50 disabled:cursor-wait"
                         >
                             <div class="w-12 h-12 bg-surface border border-border-subtle rounded-lg flex items-center justify-center text-muted-foreground mb-3 shadow-sm group-hover:border-muted-foreground transition-colors">
-                                <IconFileSpreadsheet size={24} stroke={1.5} />
+                                {#if isUploading}
+                                    <div class="w-6 h-6 border-2 border-border-subtle border-t-foreground rounded-full animate-spin"></div>
+                                {:else}
+                                    <IconFileSpreadsheet size={24} stroke={1.5} />
+                                {/if}
                             </div>
                             <span class="text-[13px] font-medium text-foreground">
                                 {#if isUploading}Parsing file…{:else}Select a file to upload{/if}
