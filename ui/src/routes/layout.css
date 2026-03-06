@@ -1,0 +1,206 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+@plugin '@tailwindcss/typography';
+
+@theme {
+    --color-background: var(--theme-bg-primary);
+    --color-foreground: var(--theme-fg-primary);
+    --color-muted: var(--theme-bg-secondary);
+    --color-muted-foreground: var(--theme-fg-secondary);
+    --color-surface: var(--theme-bg-secondary);
+    --color-surface-foreground: var(--theme-fg-primary);
+    --color-tertiary: var(--theme-bg-tertiary);
+    --color-hover: var(--theme-bg-hover);
+    --color-active: var(--theme-bg-active);
+    --color-accent: var(--theme-accent-primary);
+    --color-accent-hover: var(--theme-accent-hover);
+    --color-accent-active: var(--theme-accent-active);
+    --color-accent-foreground: var(--theme-fg-primary);
+    --color-border: var(--theme-border-default);
+    --color-border-subtle: var(--theme-border-subtle);
+    --color-border-focus: var(--theme-border-focus);
+    --color-primary: var(--theme-accent-primary);
+    --color-primary-foreground: var(--theme-fg-primary);
+    --color-popover: var(--theme-bg-secondary);
+    --color-popover-foreground: var(--theme-fg-primary);
+
+    --radius-lg: 0.5rem;
+    --radius-md: calc(0.5rem - 2px);
+    --radius-sm: calc(0.5rem - 4px);
+
+    /* Fonts mapped to user settings */
+    --font-sans: 'Geist Mono Variable', monospace;
+    --font-mono: 'Geist Mono Variable', monospace;
+
+    /* Override default font family to use our sans stack */
+    --default-font-family: var(--font-sans);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    /* Defaults overridden by theme application (maps to theme JSON) */
+    --theme-bg-primary: hsl(222 16% 12%);
+    --theme-bg-secondary: hsl(222 16% 17%);
+    --theme-bg-tertiary: hsl(222 16% 20%);
+    --theme-bg-hover: hsl(222 16% 18%);
+    --theme-bg-active: hsl(222 16% 22%);
+    --theme-fg-primary: hsl(210 20% 92%);
+    --theme-fg-secondary: hsl(210 15% 82%);
+    --theme-fg-tertiary: hsl(210 12% 70%);
+    --theme-accent-primary: hsl(217 91% 60%);
+    --theme-accent-hover: hsl(263 70% 55%);
+    --theme-accent-active: hsl(222 95% 58%);
+    --theme-border-default: hsl(220 16% 35%);
+    --theme-border-subtle: hsl(220 16% 25%);
+    --theme-border-focus: hsl(217 91% 60%);
+    /* Global animation tokens */
+    --anim-pop-in: 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    --anim-pop-out: 170ms ease-in;
+    --anim-overlay-in: 220ms ease-out;
+    --anim-overlay-out: 160ms ease-in;
+    color: var(--theme-fg-primary);
+    background: var(--theme-bg-primary);
+}
+
+@layer base {
+    html {
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
+    body {
+        color: var(--theme-fg-primary) !important;
+        font-family: var(--font-sans);
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+}
+
+/* View Transition Animations for Theme Switching */
+::view-transition-old(root) {
+    animation: none;
+    z-index: -1;
+}
+
+::view-transition-new(root) {
+    animation: circle-in 1.5s cubic-bezier(0.25, 1, 0.5, 1);
+    z-index: 1;
+}
+
+@keyframes circle-in {
+    from {
+        /* 100% 0% is top-right corner */
+        clip-path: circle(0% at 100% 0%);
+    }
+
+    to {
+        clip-path: circle(150% at 100% 0%);
+    }
+}
+
+@keyframes float-up {
+    0% {
+        opacity: 1;
+        transform: translate(-50%, -100%) translateY(0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -100%) translateY(-40px);
+    }
+}
+
+@keyframes spin-reverse {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(-360deg);
+    }
+}
+
+.animate-spin-reverse {
+    animation: spin-reverse 1s linear infinite;
+}
+
+.animate-float-up {
+    animation: float-up 0.7s ease-out forwards;
+}
+
+/* Global pop/overlay animations for reuse */
+.anim-overlay {
+    animation: overlayFadeIn var(--anim-overlay-in);
+}
+
+.anim-overlay[data-state="closed"] {
+    animation: overlayFadeOut var(--anim-overlay-out) forwards;
+}
+
+.anim-pop {
+    animation: fadeScaleIn var(--anim-pop-in);
+    transform-origin: center;
+}
+
+.anim-pop[data-state="closed"] {
+    animation: fadeScaleOut var(--anim-pop-out) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .anim-overlay,
+    .anim-pop {
+        animation: none !important;
+    }
+}
+
+@keyframes fadeScaleIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes fadeScaleOut {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(6px) scale(0.98);
+    }
+}
+
+@keyframes overlayFadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes overlayFadeOut {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}

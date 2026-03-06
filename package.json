@@ -1,0 +1,25 @@
+{
+  "name": "unsend",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "add:ui": "cd ui && bun add",
+    "add:backend": "uv add",
+    "install:ui": "cd ui && bun install",
+    "install:backend": "uv sync",
+    "install": "bun run install:backend && bun run install:ui",
+    "dev:ui": "cd ui && bun run dev",
+    "dev:backend": "uv run uvicorn main:app --port 7007 --reload",
+    "dev": "concurrently \"bun run dev:backend\" \"bun run dev:ui\"",
+    "check:ui": "cd ui && bun run check",
+    "lint:ui": "cd ui && bun run lint"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "concurrently": "^8.2.2"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}
