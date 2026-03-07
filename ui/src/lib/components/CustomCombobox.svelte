@@ -94,7 +94,7 @@
     }
 </script>
 
-<svelte:window on:click={handleClickOutside} />
+<svelte:window onclick={handleClickOutside} />
 
 <div 
     class="relative {className} {isOpen ? 'z-[100]' : 'z-auto'}"
@@ -111,15 +111,15 @@
             {disabled}
             placeholder={placeholder}
             bind:value={searchQuery}
-            on:input={handleInput}
-            on:focus={handleFocus}
-            on:blur={handleBlur}
-            on:keydown={handleKeyDown}
+            oninput={handleInput}
+            onfocus={handleFocus}
+            onblur={handleBlur}
+            onkeydown={handleKeyDown}
             class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-background border {isOpen ? 'border-indigo-500 ring-2 ring-indigo-500/10' : 'border-border-subtle'} rounded text-[13px] transition-all focus:outline-none disabled:opacity-50 disabled:bg-surface/50 shadow-sm hover:border-indigo-500/50 pr-8"
         />
         <button 
             type="button" 
-            on:click={toggle} 
+            onclick={toggle} 
             class="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
             tabindex="-1"
         >
@@ -141,8 +141,8 @@
                     class="group flex items-center justify-between px-3 py-2 text-[13px] cursor-pointer transition-colors
                            {option.disabled ? 'opacity-30 cursor-not-allowed grayscale' : 'hover:bg-indigo-500/5 text-foreground hover:text-indigo-600'}
                            {value === option.value ? 'bg-indigo-500/5 text-indigo-600 font-semibold' : ''}"
-                    on:click={() => select(option)}
-                    on:keydown={(e) => e.key === 'Enter' && select(option)}
+                    onclick={() => select(option)}
+                    onkeydown={(e) => e.key === 'Enter' && select(option)}
                     tabindex="0"
                 >
                     <span class="truncate">{option.label}</span>
@@ -157,8 +157,8 @@
                     role="option"
                     aria-selected={value === searchQuery}
                     class="group flex items-center justify-between px-3 py-2 text-[13px] cursor-pointer transition-colors hover:bg-indigo-500/5 text-indigo-600 italic border-t border-border-subtle mt-1"
-                    on:click={() => { value = searchQuery; isOpen = false; }}
-                    on:keydown={(e) => { if (e.key === 'Enter') { value = searchQuery; isOpen = false; } }}
+                    onclick={() => { value = searchQuery; isOpen = false; }}
+                    onkeydown={(e) => { if (e.key === 'Enter') { value = searchQuery; isOpen = false; } }}
                     tabindex="0"
                 >
                     <span class="truncate pr-2">Create "{searchQuery}"</span>

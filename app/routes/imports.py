@@ -193,7 +193,6 @@ def bulk_save_contacts(req: BulkImportRequest, user: User = Depends(get_current_
         if new_memberships:
             db.bulk_save_objects(new_memberships)
                     
-    db.commit()
     return {
         "status": "ok",
         "added": added,

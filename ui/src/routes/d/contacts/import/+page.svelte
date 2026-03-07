@@ -250,7 +250,7 @@
         </div>
         {#if step < 4}
             <button 
-                on:click={() => goto('/d/contacts')} 
+                onclick={() => goto('/d/contacts')} 
                 class="text-[11px] font-bold tracking-widest uppercase text-muted-foreground hover:text-foreground transition-all"
             >
                 Cancel
@@ -265,7 +265,7 @@
             <div class="flex-1">
                 <p class="text-[13px] text-red-400">{errorMsg}</p>
             </div>
-            <button on:click={() => errorMsg = ''} class="text-red-400 hover:text-red-300">
+            <button onclick={() => errorMsg = ''} class="text-red-400 hover:text-red-300">
                 <IconX size={16} />
             </button>
         </div>
@@ -295,10 +295,10 @@
                             accept=".csv,.xlsx,.json" 
                             class="hidden" 
                             bind:this={fileInput}
-                            on:change={handleFileUpload}
+                            onchange={handleFileUpload}
                         />
                         <button 
-                            on:click={() => fileInput.click()}
+                            onclick={() => fileInput.click()}
                             disabled={isUploading}
                             class="w-full border-2 border-dashed border-border-subtle rounded-xl p-8 flex flex-col items-center justify-center text-center hover:border-muted-foreground hover:bg-hover/30 transition-all cursor-pointer group disabled:opacity-50 disabled:cursor-wait"
                         >
@@ -322,7 +322,7 @@
                                 </div>
                                 <span class="text-[13px] font-medium text-foreground">{uploadedFileName}</span>
                             </div>
-                            <button on:click={removeFile} class="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:bg-red-500/10 hover:text-red-500 transition-all">
+                            <button onclick={removeFile} class="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:bg-red-500/10 hover:text-red-500 transition-all">
                                 <IconX size={16} />
                             </button>
                         </div>
@@ -359,14 +359,14 @@
                         <span class="ml-auto text-muted-foreground">We found <strong class="text-foreground">{totalRows}</strong> contacts to import</span>
                     </div>
 
-                    <div class="border border-border-subtle rounded-xl bg-background overflow-hidden">
-                        <div class="grid grid-cols-12 gap-0 bg-surface px-6 py-2 border-b border-border-subtle items-center">
+                    <div class="border border-border-subtle rounded-xl bg-background shadow-sm overflow-visible">
+                        <div class="grid grid-cols-12 gap-0 bg-surface px-6 py-2 border-b border-border-subtle items-center rounded-t-xl">
                             <div class="col-span-5 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Field From File</div>
                             <div class="col-span-4 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Map To Field</div>
                             <div class="col-span-3 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Status</div>
                         </div>
                         {#each fileHeaders as header, idx}
-                            <div class="grid grid-cols-12 gap-0 px-6 py-1 border-b border-border-subtle/50 last:border-b-0 items-center min-h-[48px]">
+                            <div class="grid grid-cols-12 gap-0 px-6 py-1 border-b border-border-subtle/50 last:border-b-0 items-center min-h-[48px] last:rounded-b-xl">
                                 <div class="col-span-5 flex items-center gap-2">
                                     {#if columnMapping[idx] && columnMapping[idx] !== '__skip__'}
                                         <div class="w-4 h-4 rounded-full bg-green-500/10 flex items-center justify-center flex-shrink-0 border border-green-500/20"><IconCheck size={10} class="text-green-500" /></div>
@@ -400,13 +400,13 @@
 
                     <div class="mt-6 flex items-center justify-between">
                         <button 
-                            on:click={() => step = 1}
+                            onclick={() => step = 1}
                             class="text-[11px] font-bold tracking-widest uppercase text-muted-foreground hover:text-foreground transition-all"
                         >
                             Back to Upload
                         </button>
                         <button 
-                            on:click={handleNextStep}
+                            onclick={handleNextStep}
                             disabled={!hasEmailMapping}
                             class="flex items-center justify-center gap-2 px-5 py-2 text-[11px] font-bold tracking-widest uppercase text-background bg-foreground border border-foreground rounded hover:bg-foreground/90 transition-all disabled:opacity-20 shadow-sm active:scale-[0.98]"
                         >
@@ -495,7 +495,7 @@
                             </div>
                             <div class="flex-1 max-w-sm">
                                 <button 
-                                    on:click={handleStartImport}
+                                    onclick={handleStartImport}
                                     disabled={isImporting || !previewContacts.some(c => validateEmail(c.email))}
                                     class="w-full h-[38px] flex items-center justify-center gap-2 px-6 py-2 text-[11px] font-bold tracking-widest uppercase text-background bg-foreground border border-foreground rounded hover:bg-foreground/90 transition-all disabled:opacity-20 shadow-sm active:scale-[0.98]"
                                 >
@@ -511,7 +511,7 @@
                     </div>
 
                     <button 
-                        on:click={() => step = 2}
+                        onclick={() => step = 2}
                         class="mt-4 text-[11px] font-bold tracking-widest uppercase text-muted-foreground hover:text-foreground transition-all"
                     >
                         Back to Mapping
@@ -572,13 +572,13 @@
 
                             <div class="flex items-center gap-4 border-t border-border-subtle pt-6 mt-4">
                                 <button
-                                    on:click={() => goto('/d/contacts')}
+                                    onclick={() => goto('/d/contacts')}
                                     class="px-5 py-2.5 text-[11px] font-bold tracking-widest uppercase text-background bg-[#131B2A] border border-[#131B2A] rounded hover:opacity-90 transition-all shadow-sm active:scale-[0.98] flex items-center gap-2"
                                 >
                                     VIEW CONTACTS <IconArrowRight size={14} />
                                 </button>
                                 <button
-                                    on:click={() => {
+                                    onclick={() => {
                                         step = 1;
                                         removeFile();
                                     }}

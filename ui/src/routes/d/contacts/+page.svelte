@@ -8,6 +8,7 @@
     import { slide } from 'svelte/transition';
     import { goto } from '$app/navigation';
     import { toast } from 'svelte-sonner';
+    import AddContactModal from '$lib/components/AddContactModal.svelte';
 
     type Group = {
         id: string;
@@ -26,6 +27,7 @@
 
     // Dropdowns
     let showAddDropdown = false;
+    let showAddModal = false;
 
     onMount(fetchOverview);
 
@@ -85,7 +87,7 @@
     function closeDropdowns() { showAddDropdown = false; }
 </script>
 
-<svelte:window on:click={(e) => {
+<svelte:window onclick={(e) => {
     const target = e.target as HTMLElement;
     if (!target.closest('.dropdown-trigger')) closeDropdowns();
 }} />
@@ -99,7 +101,7 @@
         <div class="flex items-center gap-3">
             <div class="relative dropdown-trigger">
                 <button 
-                    on:click={toggleAdd}
+                    onclick={toggleAdd}
                     class="flex items-center gap-2 px-4 py-2 text-[11px] font-bold tracking-widest uppercase text-background bg-foreground border border-foreground rounded hover:opacity-90 transition-opacity shadow-sm"
                 >
                     Add Contacts <IconChevronDown size={14} />
@@ -107,12 +109,15 @@
                 {#if showAddDropdown}
                     <div class="absolute right-0 mt-2 w-48 bg-background border border-border-subtle rounded-lg shadow-xl z-50 overflow-hidden py-1">
                         <button 
-                            on:click={() => goto('/d/contacts/import')}
+                            onclick={() => goto('/d/contacts/import')}
                             class="w-full text-left px-4 py-2.5 text-[13px] hover:bg-hover transition-colors flex items-center gap-2"
                         >
                             <IconUpload size={14} class="opacity-50" /> Import File
                         </button>
-                        <button class="w-full text-left px-4 py-2.5 text-[13px] hover:bg-hover transition-colors flex items-center gap-2">
+                        <button 
+                            onclick={() => { showAddModal = true; showAddDropdown = false; }}
+                            class="w-full text-left px-4 py-2.5 text-[13px] hover:bg-hover transition-colors flex items-center gap-2"
+                        >
                             <IconPlus size={14} class="opacity-50" /> Add Manually
                         </button>
                     </div>
@@ -128,7 +133,7 @@
 
         <!-- Global Contacts (Root Node) -->
         <button 
-            on:click={() => selectCategory('all', 'Global Contacts', 'global')}
+            onclick={() => selectCategory('all', 'Global Contacts', 'global')}
             class="w-full text-left bg-background border border-border-subtle rounded-md px-5 py-4 hover:bg-muted/30 transition-colors group flex items-center justify-between relative z-10"
         >
             <div>
@@ -168,7 +173,7 @@
                             
                             <div class="relative z-10">
                                 <button 
-                                    on:click={() => toggleGroup(group.id)}
+                                    onclick={() => toggleGroup(group.id)}
                                     class="w-full text-left flex items-center justify-between px-3 py-2.5 rounded-md {expandedGroupId === group.id ? 'bg-muted/40 font-medium' : 'hover:bg-muted/30'} transition-colors group"
                                 >
                                     <div class="flex items-center gap-3">
@@ -226,7 +231,7 @@
 
                                             <div class="relative p-1.5 pt-2 mt-1 ml-4 border-t border-border-subtle/50">
                                                 <button 
-                                                    on:click={() => selectCategory(group.id, group.name, 'group')}
+                                                    onclick={() => selectCategory(group.id, group.name, 'group')}
                                                     class="w-full py-1.5 text-center text-[10px] font-bold tracking-[0.2em] uppercase text-indigo-500 hover:text-indigo-600 hover:bg-indigo-50/50 rounded transition-colors"
                                                 >
                                                     Manage all {group.contact_count} contacts
@@ -249,3 +254,5 @@
         </div>
     </div>
 </div>
+
+<AddContactModal bind:show={showAddModal} onSuccess={fetchOverview} />

@@ -16,6 +16,7 @@ class ContactCreate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     custom_data: Optional[Dict[str, Any]] = None
+    group_ids: Optional[List[str]] = None
 
 class ContactUpdate(BaseModel):
     email: Optional[EmailStr] = None
@@ -79,7 +80,16 @@ def create_contact(req: ContactCreate, user: User = Depends(get_current_user), d
         custom_data=req.custom_data
     )
     db.add(contact)
-    db.commit()
+    db.flush()
+    
+    if req.group_ids:
+        # Verify groups belong to user
+        groups = db.query(Group).filter(Group.user_id == user.id, Group.id.in_(req.group_ids)).all()
+        valid_gids = {g.id for g in groups}
+        
+        for gid in valid_gids:
+            db.add(GroupMembership(contact_id=contact.id, group_id=gid))
+            
     db.refresh(contact)
     return contact
 
@@ -96,8 +106,6 @@ def update_contact(contact_id: str, req: ContactUpdate, user: User = Depends(get
     if req.custom_data is not None:
         contact.custom_data = req.custom_data
         
-    db.commit()
-    db.refresh(contact)
     return contact
 @router.delete("/{contact_id}")
 def delete_contact(contact_id: str, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
@@ -109,7 +117,6 @@ def delete_contact(contact_id: str, user: User = Depends(get_current_user), db: 
     db.query(GroupMembership).filter(GroupMembership.contact_id == contact_id).delete(synchronize_session=False)
     
     db.delete(contact)
-    db.commit()
     return {"status": "ok"}
 
 @router.delete("")
@@ -125,7 +132,6 @@ def bulk_delete_contacts(req: BulkDeleteReq, user: User = Depends(get_current_us
         Contact.id.in_(req.contact_ids)
     ).delete(synchronize_session=False)
     
-    db.commit()
     return {"status": "ok", "deleted": len(req.contact_ids)}
 
 @router.post("/bulk-groups")
@@ -174,5 +180,4 @@ def bulk_assign_groups(req: BulkGroupAssignReq, user: User = Depends(get_current
             ).delete(synchronize_session=False)
             removed_count += deleted
             
-    db.commit()
     return {"status": "ok", "added": added_count, "removed": removed_count}

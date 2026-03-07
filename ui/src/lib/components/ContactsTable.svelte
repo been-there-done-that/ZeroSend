@@ -277,7 +277,7 @@
     }
 </script>
 
-<svelte:window on:keydown={(e) => {
+<svelte:window onkeydown={(e) => {
     if (e.key === 'Escape') {
         if (showGroupModal) showGroupModal = false;
         if (showDeleteConfirm) showDeleteConfirm = false;
@@ -294,7 +294,7 @@
                 type="text"
                 placeholder="Search contacts..."
                 bind:value={searchQuery}
-                on:input={handleSearch}
+                oninput={handleSearch}
                 class="w-full pl-9 pr-3 py-1.5 bg-background border border-border-subtle rounded-md text-[13px] text-foreground focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
             />
         </div>
@@ -306,13 +306,13 @@
             <span class="text-indigo-600 font-medium">{selectedContactIds.size} selected</span>
             <div class="flex-1"></div>
             <button 
-                on:click={() => openGroupModal(Array.from(selectedContactIds))}
+                onclick={() => openGroupModal(Array.from(selectedContactIds))}
                 class="px-3 py-1 bg-surface border border-border-subtle rounded hover:bg-hover hover:border-muted-foreground text-foreground transition-all shadow-sm font-medium flex items-center gap-1.5"
             >
                 Assign/Remove Groups
             </button>
             <button 
-                on:click={requestBulkDelete}
+                onclick={requestBulkDelete}
                 disabled={isDeleting}
                 class="px-3 py-1 bg-red-500/10 border border-red-500/20 rounded hover:bg-red-500/20 text-red-600 transition-all font-medium flex items-center gap-1.5 disabled:opacity-50"
             >
@@ -325,7 +325,7 @@
     <div class="border border-border-subtle rounded-xl bg-background overflow-hidden min-h-[500px] shadow-sm flex flex-col">
         <div class="bg-surface px-6 py-3 border-b border-border-subtle grid items-center gap-4" style="grid-template-columns: {showGroups ? 'minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 100px' : 'minmax(0, 3.5fr) minmax(0, 2.5fr) minmax(0, 1.5fr) minmax(0, 1.5fr) 100px'};">
             <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground flex items-center gap-3">
-                <input type="checkbox" checked={isAllSelected} on:change={toggleSelectAll} class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500" />
+                <input type="checkbox" checked={isAllSelected} onchange={toggleSelectAll} class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500" />
                 Email
             </div>
             <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Name</div>
@@ -362,7 +362,7 @@
                             <input 
                                 type="checkbox" 
                                 checked={selectedContactIds.has(contact.id)} 
-                                on:change={() => toggleSelect(contact.id)} 
+                                onchange={() => toggleSelect(contact.id)} 
                                 class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500 shrink-0"
                             />
                             {#if isEditing}
@@ -408,15 +408,15 @@
                         
                         <div class="text-right flex justify-end items-center gap-1.5 h-[28px]">
                             {#if isEditing}
-                                <button on:click={() => saveEdit(contact)} disabled={isSaving} class="text-[10px] bg-indigo-50 text-indigo-600 font-bold hover:bg-indigo-500 hover:text-white transition-colors uppercase tracking-widest px-2.5 py-1.5 rounded min-w-fit disabled:opacity-50">
+                                <button onclick={() => saveEdit(contact)} disabled={isSaving} class="text-[10px] bg-indigo-50 text-indigo-600 font-bold hover:bg-indigo-500 hover:text-white transition-colors uppercase tracking-widest px-2.5 py-1.5 rounded min-w-fit disabled:opacity-50">
                                     {isSaving ? 'Saving...' : 'Save'}
                                 </button>
-                                <button on:click={cancelEdit} disabled={isSaving} class="text-[10px] font-bold text-muted-foreground hover:bg-hover hover:text-foreground transition-colors uppercase tracking-widest px-2.5 py-1.5 rounded min-w-fit disabled:opacity-50">Cancel</button>
+                                <button onclick={cancelEdit} disabled={isSaving} class="text-[10px] font-bold text-muted-foreground hover:bg-hover hover:text-foreground transition-colors uppercase tracking-widest px-2.5 py-1.5 rounded min-w-fit disabled:opacity-50">Cancel</button>
                             {:else}
-                                <button on:click={() => openGroupModal([contact.id])} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Manage Groups">
+                                <button onclick={() => openGroupModal([contact.id])} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Manage Groups">
                                     <IconBlocks size={16} />
                                 </button>
-                                <button on:click={() => startEdit(contact)} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Edit Contact">
+                                <button onclick={() => startEdit(contact)} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Edit Contact">
                                     <IconEdit size={16} />
                                 </button>
                             {/if}
@@ -433,7 +433,7 @@
     <div class="bg-surface border border-border-subtle shadow-xl rounded-xl w-full max-w-md overflow-hidden">
         <div class="px-6 py-4 border-b border-border-subtle flex justify-between items-center">
             <h3 class="text-[16px] font-semibold text-foreground">Manage Groups</h3>
-            <button on:click={() => showGroupModal = false} class="text-muted-foreground hover:text-foreground transition-colors">&times;</button>
+            <button onclick={() => showGroupModal = false} class="text-muted-foreground hover:text-foreground transition-colors">&times;</button>
         </div>
         <div class="p-6 max-h-[60vh] overflow-y-auto">
             <p class="text-[13px] text-muted-foreground mb-4">
@@ -446,7 +446,7 @@
                     {@const action = groupActions[group.id]}
                     
                     <button 
-                        on:click={() => toggleGroupAction(group.id)}
+                        onclick={() => toggleGroupAction(group.id)}
                         class="w-full flex items-center justify-between px-3 py-2.5 rounded border {action === 'add' ? 'border-emerald-500/50 bg-emerald-500/10' : action === 'remove' ? 'border-red-500/50 bg-red-500/10' : 'border-border-subtle hover:bg-hover'} transition-all text-left"
                     >
                         <div class="flex items-center gap-3">
@@ -481,14 +481,14 @@
         </div>
         <div class="px-6 py-4 border-t border-border-subtle bg-muted/10 flex justify-end gap-3">
             <button 
-                on:click={() => showGroupModal = false}
+                onclick={() => showGroupModal = false}
                 class="px-4 py-2 text-[12px] font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
                 disabled={processingGroups}
             >
                 Cancel
             </button>
             <button 
-                on:click={saveGroupChanges}
+                onclick={saveGroupChanges}
                 class="px-4 py-2 text-[12px] font-bold uppercase tracking-widest bg-foreground text-background hover:opacity-90 transition-opacity rounded disabled:opacity-50"
                 disabled={processingGroups}
             >

@@ -45,7 +45,7 @@ def create_group(req: GroupCreate, user: User = Depends(get_current_user), db: D
         
     group = Group(user_id=user.id, name=req.name)
     db.add(group)
-    db.commit()
+    db.flush()
     db.refresh(group)
     return group
 
@@ -73,7 +73,6 @@ def add_contacts_to_group(group_id: str, req: ContactIds, user: User = Depends(g
     if new_memberships:
         db.bulk_save_objects(new_memberships)
                 
-    db.commit()
     return {"status": "ok", "added": len(new_memberships)}
 
 @router.get("/{group_id}/contacts")

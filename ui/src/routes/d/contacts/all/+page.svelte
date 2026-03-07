@@ -7,7 +7,7 @@
 <div class="max-w-6xl mx-auto px-4 sm:px-6">
     <div class="mb-8 flex flex-col items-start justify-between">
         <button 
-            on:click={() => goto('/d/contacts')}
+            onclick={() => goto('/d/contacts')}
             class="flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground transition-colors mb-2"
         >
             <IconArrowLeft size={14} /> Back to Overview
