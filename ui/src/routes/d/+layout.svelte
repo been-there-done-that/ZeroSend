@@ -154,6 +154,14 @@
             <IconAt size={16} class={isActive('/d/senders') ? 'opacity-90' : 'opacity-70'} />
             Senders
           </a>
+          <a href="/d/domains" class="group relative flex items-center gap-3 pl-4 pr-3 py-1.5 text-[13px] font-medium transition-colors {isActive('/d/domains') ? 'text-accent' : 'text-muted-foreground hover:text-foreground'}">
+            <div class="absolute left-[-1px] top-0 bottom-0 w-[2px] rounded-r-sm transition-colors {isActive('/d/domains') ? 'bg-transparent' : 'bg-transparent group-hover:bg-accent/50'}"></div>
+            {#if isActive('/d/domains')}
+              <div class="absolute left-[-1px] top-0 bottom-0 w-[2px] rounded-r-sm bg-accent" in:receive={{key: 'active-indicator'}} out:send={{key: 'active-indicator'}}></div>
+            {/if}
+            <IconHierarchy size={16} class={isActive('/d/domains') ? 'opacity-90' : 'opacity-70'} />
+            Domains
+          </a>
         </nav>
       </div>
 
