@@ -9,22 +9,22 @@
 
 
     // ── State ──
-    let step = 1; // 1: Upload, 2: Map, 3: Preview, 4: Summary
-    let isUploading = false;
-    let isImporting = false;
-    let errorMsg = '';
+    let step = $state(1); // 1: Upload, 2: Map, 3: Preview, 4: Summary
+    let isUploading = $state(false);
+    let isImporting = $state(false);
+    let errorMsg = $state('');
 
     // Step 1
-    let fileInput: HTMLInputElement;
-    let uploadedFileName = '';
-    let groupName = '';
-    let groups: any[] = [];
+    let fileInput = $state<HTMLInputElement>();
+    let uploadedFileName = $state('');
+    let groupName = $state('');
+    let groups = $state<any[]>([]);
 
     // Step 2 — raw data from backend
-    let fileHeaders: string[] = [];
-    let fileRows: any[][] = [];
-    let totalRows = 0;
-    let previewContacts: { email: string, first_name: string, last_name: string, custom_data?: any, id: string }[] = [];
+    let fileHeaders = $state<string[]>([]);
+    let fileRows = $state<any[][]>([]);
+    let totalRows = $state(0);
+    let previewContacts = $state<{ email: string, first_name: string, last_name: string, custom_data?: any, id: string }[]>([]);
 
 
     const SYSTEM_FIELDS = [
@@ -37,7 +37,7 @@
 
     
     // Compute options for a specific header, disabling already used fields
-    $: getAvailableFields = (idx: number) => {
+    let getAvailableFields = $derived.by(() => (idx: number) => {
         const usedFields = new Set(
             Object.entries(columnMapping)
                 .filter(([id, v]) => Number(id) !== idx && v && v !== '__skip__')
@@ -48,13 +48,13 @@
             ...f,
             disabled: f.value ? usedFields.has(f.value) : false
         }));
-    };
+    });
 
-    let columnMapping: Record<number, string> = {};
+    let columnMapping = $state<Record<number, string>>({});
 
 
     // Step 3 — results
-    let importResult: any = null;
+    let importResult = $state<any>(null);
 
     // ── Lifecycle ──
     onMount(async () => {
@@ -95,10 +95,10 @@
 
     const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-    $: mappedCount = Object.values(columnMapping).filter(v => v && v !== '__skip__').length;
+    let mappedCount = $derived(Object.values(columnMapping).filter(v => v && v !== '__skip__').length);
 
-    $: unmappedCount = Object.values(columnMapping).filter(v => !v).length;
-    $: hasEmailMapping = Object.values(columnMapping).includes('email');
+    let unmappedCount = $derived(Object.values(columnMapping).filter(v => !v).length);
+    let hasEmailMapping = $derived(Object.values(columnMapping).includes('email'));
 
     // ── Handlers ──
 
@@ -298,7 +298,7 @@
                             onchange={handleFileUpload}
                         />
                         <button 
-                            onclick={() => fileInput.click()}
+                            onclick={() => fileInput?.click()}
                             disabled={isUploading}
                             class="w-full border-2 border-dashed border-border-subtle rounded-xl p-8 flex flex-col items-center justify-center text-center hover:border-muted-foreground hover:bg-hover/30 transition-all cursor-pointer group disabled:opacity-50 disabled:cursor-wait"
                         >

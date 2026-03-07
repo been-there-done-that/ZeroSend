@@ -9,25 +9,20 @@
     import { goto } from '$app/navigation';
     import { toast } from 'svelte-sonner';
     import AddContactModal from '$lib/components/AddContactModal.svelte';
+    import type { Contact, Group } from '$lib/types';
 
-    type Group = {
-        id: string;
-        name: string;
-        contact_count: number;
-    };
-
-    let contacts: Contact[] = [];
-    let groups: Group[] = [];
-    let isLoading = true;
+    let contacts = $state<Contact[]>([]);
+    let groups = $state<Group[]>([]);
+    let isLoading = $state(true);
 
     // Accordion state
-    let expandedGroupId: string | null = null;
-    let groupPreviews: Record<string, Contact[]> = {};
-    let loadingPreviews: Record<string, boolean> = {};
+    let expandedGroupId = $state<string | null>(null);
+    let groupPreviews = $state<Record<string, Contact[]>>({});
+    let loadingPreviews = $state<Record<string, boolean>>({});
 
     // Dropdowns
-    let showAddDropdown = false;
-    let showAddModal = false;
+    let showAddDropdown = $state(false);
+    let showAddModal = $state(false);
 
     onMount(fetchOverview);
 
@@ -207,7 +202,7 @@
                                                     {#each groupPreviews[group.id] as contact, cIdx}
                                                         {@const isLastPreview = cIdx === groupPreviews[group.id].length - 1}
                                                         <div class="relative flex items-center py-1.5 px-3 mb-0.5 text-[13px] text-foreground hover:bg-muted/30 rounded-md group/item">
-                                                            {#if !isLastPreview || group.contact_count > 5}
+                                                            {#if !isLastPreview || (group.contact_count && group.contact_count > 5)}
                                                                 <div class="absolute left-[0px] top-0 bottom-[-2px] border-l border-border-subtle z-0"></div>
                                                             {/if}
                                                             <!-- Child L-shape -->
@@ -220,7 +215,7 @@
                                                         </div>
                                                     {/each}
                                                     
-                                                    {#if group.contact_count > 5}
+                                                    {#if group.contact_count && group.contact_count > 5}
                                                         <div class="relative flex items-center py-1 px-3 mt-1">
                                                             <div class="absolute left-[0px] top-0 w-[14px] h-[18px] border-l border-b border-border-subtle rounded-bl-[6px] z-0"></div>
                                                             <span class="text-[12px] text-muted-foreground italic ml-5 opacity-60">+{group.contact_count - 5} more...</span>

@@ -4,16 +4,17 @@
 
     let {
         options = [],
-        value = $bindable(''),
+        value = $bindable() as any,
         placeholder = 'Select...',
         disabled = false,
         className = '',
         multiple = false,
-        onchange
+        onchange = (v: any) => {}
     } = $props();
 
     let isOpen = $state(false);
     let container: HTMLDivElement | undefined = $state();
+    const listboxId = 'listbox-' + Math.random().toString(36).substr(2, 9);
 
     function toggle() {
         if (!disabled) isOpen = !isOpen;
@@ -65,6 +66,10 @@
     function handleKeyDown(e: KeyboardEvent) {
         if (disabled) return;
         if (e.key === 'Enter' || e.key === ' ') {
+            if (isOpen && container?.contains(document.activeElement)) {
+                // If focus is on an option, Enter is already handled there
+                return;
+            }
             e.preventDefault();
             toggle();
         } else if (e.key === 'Escape') {
@@ -86,22 +91,30 @@
     bind:this={container}
     onkeydown={handleKeyDown}
     role="combobox"
-    tabindex="-1"
+    tabindex="0"
     aria-expanded={isOpen}
     aria-haspopup="listbox"
+    aria-controls={listboxId}
+    aria-label={placeholder}
 >
-    <button
-        type="button"
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div
+        role="button"
+        tabindex="-1"
         onclick={toggle}
-        {disabled}
-        class="w-full flex items-center justify-between gap-2 px-3 py-1.5 bg-surface border {isOpen ? 'border-indigo-500 ring-2 ring-indigo-500/10' : 'border-border-subtle'} rounded-lg text-[13px] transition-all focus:outline-none disabled:opacity-50 disabled:bg-surface/50 shadow-sm hover:border-indigo-500/50 min-h-[38px]"
+        class="w-full flex items-center justify-between gap-2 px-3 py-1.5 bg-surface border {isOpen ? 'border-indigo-500 ring-2 ring-indigo-500/10' : 'border-border-subtle'} rounded-lg text-[13px] transition-all focus:outline-none {disabled ? 'opacity-50 bg-surface/50 cursor-not-allowed' : 'cursor-pointer hover:border-indigo-500/50'} shadow-sm min-h-[38px]"
     >
         <div class="flex flex-wrap gap-1 items-center overflow-hidden">
             {#if multiple && Array.isArray(value) && value.length > 0}
                 {#each value as val}
                     <span class="flex items-center gap-1 bg-indigo-500/10 text-indigo-600 px-1.5 py-0.5 rounded text-[11px] font-medium border border-indigo-500/10">
                         {getLabel(val)}
-                        <button onclick={(e) => removeValue(val, e)} class="hover:text-indigo-800 transition-colors">
+                        <button 
+                            type="button"
+                            onclick={(e) => removeValue(val, e)} 
+                            class="hover:text-indigo-800 transition-colors cursor-pointer"
+                            aria-label="Remove {getLabel(val)}"
+                        >
                             <IconX size={10} />
                         </button>
                     </span>
@@ -115,10 +128,11 @@
             {/if}
         </div>
         <IconChevronDown size={14} class="text-muted-foreground shrink-0 transition-transform {isOpen ? 'rotate-180' : ''}" />
-    </button>
+    </div>
 
     {#if isOpen}
         <ul
+            id={listboxId}
             role="listbox"
             transition:fly={{ y: 2, duration: 150 }}
             class="absolute z-[100] w-full mt-1.5 bg-background border border-border-subtle rounded-md shadow-[0_10px_40px_-10px_rgba(0,0,0,0.2)] max-h-60 overflow-y-auto py-1.5 outline-none ring-1 ring-black/5"

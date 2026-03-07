@@ -35,7 +35,7 @@
 	let saving = $state(false);
 	let avatarFailed = $state(false);
 
-	let userInitials = $derived(() => {
+	let userInitials = $derived.by(() => {
 		if (user?.name) {
 			return user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 		}
@@ -259,7 +259,7 @@
 					/>
 				{:else}
 					<div class="w-14 h-14 rounded-full bg-accent/10 text-accent flex items-center justify-center text-base font-bold shrink-0">
-						{userInitials()}
+						{userInitials}
 					</div>
 				{/if}
 

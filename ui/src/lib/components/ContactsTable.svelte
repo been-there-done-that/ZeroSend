@@ -1,12 +1,14 @@
 <script lang="ts">
-    import { onMount, createEventDispatcher } from 'svelte';
-    import { IconEdit, IconTrash, IconSearch, IconChevronDown, IconUsers, IconBlocks } from '@tabler/icons-svelte';
+    import { onMount } from 'svelte';
+    import { IconEdit, IconTrash, IconSearch, IconChevronDown, IconUsers, IconBlocks, IconX } from '@tabler/icons-svelte';
     import { toast } from 'svelte-sonner';
     import ConfirmationModal from './ConfirmationModal.svelte';
 
-    export let apiUrl: string;
-    export let title: string;
-    export let showGroups: boolean = true; // whether to show pills for groups
+    let {
+        apiUrl,
+        title,
+        showGroups = true
+    } = $props();
 
     type Contact = {
         id: string;
@@ -19,36 +21,36 @@
         groups?: { id: string; name: string }[];
     };
 
-    let contacts: Contact[] = [];
-    let isLoading = true;
-    let searchQuery = '';
-    let selectedContactIds: Set<string> = new Set();
+    let contacts = $state<Contact[]>([]);
+    let isLoading = $state(true);
+    let searchQuery = $state('');
+    let selectedContactIds = $state<Set<string>>(new Set());
     
-    let isAllSelected = false;
+    let isAllSelected = $derived(contacts.length > 0 && selectedContactIds.size === contacts.length);
     
     // Delete Confirmation
-    let showDeleteConfirm = false;
-    let deleteConfirmData: { isBulk: boolean; id: string | null } = { isBulk: false, id: null };
+    let showDeleteConfirm = $state(false);
+    let deleteConfirmData = $state<{ isBulk: boolean; id: string | null }>({ isBulk: false, id: null });
     
     // Edit state
-    let editingContactId: string | null = null;
-    let editEmail = '';
-    let editFirstName = '';
-    let editLastName = '';
+    let editingContactId = $state<string | null>(null);
+    let editEmail = $state('');
+    let editFirstName = $state('');
+    let editLastName = $state('');
     
     // Bulk action state
-    let isSaving = false;
-    let isDeleting = false;
+    let isSaving = $state(false);
+    let isDeleting = $state(false);
 
     // Groups management modal
-    let showGroupModal = false;
-    let allGroups: {id: string, name: string}[] = [];
-    let processingGroups = false;
-    let selectedForGroups: string[] = []; // IDs of contacts being managed
+    let showGroupModal = $state(false);
+    let allGroups = $state<{id: string, name: string}[]>([]);
+    let processingGroups = $state(false);
+    let selectedForGroups = $state<string[]>([]); // IDs of contacts being managed
     // Maps groupId -> state (0 = none have it, 1 = some have it, 2 = all have it)
-    let groupStates: Record<string, 0 | 1 | 2> = {};
+    let groupStates = $state<Record<string, 0 | 1 | 2>>({});
     // Maps groupId -> target action (null = no change, 'add', 'remove')
-    let groupActions: Record<string, 'add' | 'remove' | null> = {};
+    let groupActions = $state<Record<string, 'add' | 'remove' | null>>({});
 
     // We can debounce search
     let searchTimeout: any;
@@ -67,7 +69,6 @@
             if (groupsRes.ok) allGroups = await groupsRes.json();
             
             selectedContactIds.clear();
-            updateSelectAllState();
         } catch (err) {
             toast.error("Network error");
         } finally {
@@ -86,8 +87,6 @@
         } else {
             contacts.forEach(c => selectedContactIds.add(c.id));
         }
-        selectedContactIds = selectedContactIds; // trigger reactivity
-        updateSelectAllState();
     }
 
     function toggleSelect(id: string) {
@@ -96,12 +95,6 @@
         } else {
             selectedContactIds.add(id);
         }
-        selectedContactIds = selectedContactIds; // trigger reactivity
-        updateSelectAllState();
-    }
-
-    function updateSelectAllState() {
-        isAllSelected = contacts.length > 0 && selectedContactIds.size === contacts.length;
     }
 
     function startEdit(c: Contact) {
@@ -172,8 +165,6 @@
                 const msg = deleteConfirmData.isBulk ? `${selectedContactIds.size} contacts deleted` : `Contact deleted`;
                 toast.success(msg);
                 selectedContactIds.clear();
-                selectedContactIds = selectedContactIds;
-                updateSelectAllState();
                 fetchContacts();
             } else {
                 toast.error("Failed to delete");
@@ -256,8 +247,6 @@
             processingGroups = false;
         }
     }
-
-    const dispatch = createEventDispatcher();
 
     function formatDate(dateStr: string) {
         if (!dateStr) return '—';
@@ -442,7 +431,7 @@
             
             <div class="space-y-2">
                 {#each allGroups as group}
-                    {@const state = groupStates[group.id]}
+                    {@const stateValue = groupStates[group.id]}
                     {@const action = groupActions[group.id]}
                     
                     <button 
@@ -450,10 +439,10 @@
                         class="w-full flex items-center justify-between px-3 py-2.5 rounded border {action === 'add' ? 'border-emerald-500/50 bg-emerald-500/10' : action === 'remove' ? 'border-red-500/50 bg-red-500/10' : 'border-border-subtle hover:bg-hover'} transition-all text-left"
                     >
                         <div class="flex items-center gap-3">
-                            <div class="w-4 h-4 rounded border flex items-center justify-center text-[10px] {(state === 2 && action !== 'remove') || action === 'add' ? 'border-emerald-500 bg-emerald-500 font-bold text-background' : state === 1 && action !== 'remove' ? 'border-indigo-500 bg-indigo-500 text-background' : 'border-border-subtle bg-background'} transition-colors">
-                                {#if action === 'add' || (state === 2 && action !== 'remove')}
+                            <div class="w-4 h-4 rounded border flex items-center justify-center text-[10px] {(stateValue === 2 && action !== 'remove') || action === 'add' ? 'border-emerald-500 bg-emerald-500 font-bold text-background' : stateValue === 1 && action !== 'remove' ? 'border-indigo-500 bg-indigo-500 text-background' : 'border-border-subtle bg-background'} transition-colors">
+                                {#if action === 'add' || (stateValue === 2 && action !== 'remove')}
                                     ✓
-                                {:else if state === 1 && action !== 'remove'}
+                                {:else if stateValue === 1 && action !== 'remove'}
                                     -
                                 {/if}
                             </div>
@@ -465,9 +454,9 @@
                             <span class="text-[10px] font-bold tracking-widest uppercase text-emerald-600">Adding</span>
                         {:else if action === 'remove'}
                             <span class="text-[10px] font-bold tracking-widest uppercase text-red-600">Removing</span>
-                        {:else if state === 2}
+                        {:else if stateValue === 2}
                             <span class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground opacity-60">Subscribed</span>
-                        {:else if state === 1}
+                        {:else if stateValue === 1}
                             <span class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground opacity-60">Mixed</span>
                         {/if}
                     </button>
@@ -504,6 +493,8 @@
     title={`Delete Contact${deleteConfirmData.isBulk && selectedContactIds.size > 1 ? 's' : ''}`}
     message={`Are you sure you want to delete ${deleteConfirmData.isBulk ? selectedContactIds.size : 1} contact${(deleteConfirmData.isBulk && selectedContactIds.size > 1) || (!deleteConfirmData.isBulk) ? 's' : ''}? This action cannot be undone.`}
     confirmText="Delete"
+    confirmIcon={IconTrash}
+    cancelIcon={IconX}
     critical={true}
     onConfirm={executeDelete}
 />

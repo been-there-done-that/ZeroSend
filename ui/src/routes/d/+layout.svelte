@@ -21,7 +21,7 @@
   let sidebarAvatarFailed = $state(false);
 
   // Derive initials from name or email
-  let userInitials = $derived(() => {
+  let userInitials = $derived.by(() => {
     if (currentUser?.name) {
       return currentUser.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
     }
@@ -31,7 +31,7 @@
     return '?';
   });
 
-  let userDisplayName = $derived(() => {
+  let userDisplayName = $derived.by(() => {
     return currentUser?.name || currentUser?.email?.split('@')[0] || 'User';
   });
 
@@ -217,11 +217,11 @@
             <img src={currentUser.avatar_url} alt="" class="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-background group-hover:ring-accent/20 transition-all" onerror={() => sidebarAvatarFailed = true} />
           {:else}
             <div class="w-9 h-9 rounded-full bg-accent/15 text-accent flex items-center justify-center text-[13px] font-bold shrink-0 ring-2 ring-background group-hover:ring-accent/20 transition-all">
-              {userInitials()}
+              {userInitials}
             </div>
           {/if}
           <div class="min-w-0 flex-1">
-            <p class="text-[13px] font-semibold text-foreground truncate leading-tight group-hover:text-accent transition-colors">{userDisplayName()}</p>
+            <p class="text-[13px] font-semibold text-foreground truncate leading-tight group-hover:text-accent transition-colors">{userDisplayName}</p>
             <p class="text-[11px] text-muted-foreground truncate leading-tight mt-0.5">{currentUser.email}</p>
           </div>
         </a>

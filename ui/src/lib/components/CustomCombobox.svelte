@@ -1,33 +1,36 @@
 <script lang="ts">
-    import { createEventDispatcher } from 'svelte';
     import { IconChevronDown, IconCheck } from '@tabler/icons-svelte';
     import { fly } from 'svelte/transition';
 
-    export let options: { value: string, label: string, disabled?: boolean }[] = [];
-    export let value = '';
-    export let placeholder = 'Select...';
-    export let disabled = false;
-    export let className = '';
-    export let allowCustom = false;
+    let {
+        options = [],
+        value = $bindable(''),
+        placeholder = 'Select...',
+        disabled = false,
+        className = '',
+        allowCustom = false,
+        onchange = (v: string) => {}
+    } = $props();
 
-    const dispatch = createEventDispatcher();
-    let isOpen = false;
-    let container: HTMLDivElement;
-    let inputElement: HTMLInputElement;
+    let isOpen = $state(false);
+    let container: HTMLDivElement | undefined = $state();
+    let inputElement: HTMLInputElement | undefined = $state();
 
-    let searchQuery = '';
-    let isFocused = false;
+    let searchQuery = $state('');
+    let isFocused = $state(false);
 
-    $: {
+    $effect(() => {
         if (!isFocused) {
             const selected = options.find(o => o.value === value);
             searchQuery = selected ? selected.label : (allowCustom ? value : '');
         }
-    }
+    });
 
-    $: filteredOptions = searchQuery && isFocused
-        ? options.filter(o => o.label.toLowerCase().includes(searchQuery.toLowerCase()))
-        : options;
+    let filteredOptions = $derived(
+        searchQuery && isFocused
+            ? options.filter(o => o.label.toLowerCase().includes(searchQuery.toLowerCase()))
+            : options
+    );
 
     function toggle() {
         if (disabled) return;
@@ -37,12 +40,12 @@
         }
     }
 
-    function select(option: typeof options[0]) {
+    function select(option: any) {
         if (option.disabled) return;
         value = option.value;
         searchQuery = option.label;
         isOpen = false;
-        dispatch('change', value);
+        if (onchange) onchange(value);
     }
 
     function handleInput(e: Event) {
@@ -51,7 +54,7 @@
         isOpen = true;
         if (allowCustom) {
             value = searchQuery;
-            dispatch('change', value);
+            if (onchange) onchange(value);
         }
     }
 

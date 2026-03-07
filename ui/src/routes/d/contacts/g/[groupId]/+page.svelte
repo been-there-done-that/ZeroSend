@@ -1,12 +1,12 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { page } from '$app/stores';
+    import { page } from '$app/state';
     import { IconArrowLeft } from '@tabler/icons-svelte';
     import { goto } from '$app/navigation';
     import ContactsTable from '$lib/components/ContactsTable.svelte';
 
-    let groupId = $page.params.groupId;
-    let groupName = 'Group Contacts';
+    let groupId = $derived(page.params.groupId);
+    let groupName = $state('Group Contacts');
 
     onMount(async () => {
         // Fetch group name
@@ -18,7 +18,7 @@
         }
     });
 
-    $: apiUrl = `/api/v1/groups/${groupId}/contacts`;
+    let apiUrl = $derived(`/api/v1/groups/${groupId}/contacts`);
 </script>
 
 <div class="max-w-6xl mx-auto px-4 sm:px-6">
