@@ -1,7 +1,8 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
-    import { IconEdit, IconTrash, IconSearch, IconChevronDown, IconUsers } from '@tabler/icons-svelte';
+    import { IconEdit, IconTrash, IconSearch, IconChevronDown, IconUsers, IconTags } from '@tabler/icons-svelte';
     import { toast } from 'svelte-sonner';
+    import ConfirmationModal from './ConfirmationModal.svelte';
 
     export let apiUrl: string;
     export let title: string;
@@ -24,6 +25,10 @@
     let selectedContactIds: Set<string> = new Set();
     
     let isAllSelected = false;
+    
+    // Delete Confirmation
+    let showDeleteConfirm = false;
+    let deleteConfirmData: { isBulk: boolean; id: string | null } = { isBulk: false, id: null };
     
     // Edit state
     let editingContactId: string | null = null;
@@ -130,19 +135,32 @@
         }
     }
 
-    async function bulkDelete() {
+    function requestDelete(id: string) {
+        deleteConfirmData = { isBulk: false, id };
+        showDeleteConfirm = true;
+    }
+
+    function requestBulkDelete() {
         if (selectedContactIds.size === 0) return;
-        if (!confirm(`Are you sure you want to delete ${selectedContactIds.size} contacts?`)) return;
+        deleteConfirmData = { isBulk: true, id: null };
+        showDeleteConfirm = true;
+    }
+
+    async function executeDelete() {
+        showDeleteConfirm = false;
+        const idsToDelete = deleteConfirmData.isBulk 
+            ? Array.from(selectedContactIds) 
+            : [deleteConfirmData.id as string];
 
         try {
             const res = await fetch(`/api/v1/contacts`, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ contact_ids: Array.from(selectedContactIds) })
+                body: JSON.stringify({ contact_ids: idsToDelete })
             });
 
             if (res.ok) {
-                toast.success(`${selectedContactIds.size} contacts deleted`);
+                toast.success(`${idsToDelete.length} contact${idsToDelete.length > 1 ? 's' : ''} deleted`);
                 fetchContacts();
             } else {
                 toast.error("Failed to delete contacts");
@@ -264,7 +282,7 @@
                 Assign/Remove Groups
             </button>
             <button 
-                on:click={bulkDelete}
+                on:click={requestBulkDelete}
                 class="px-3 py-1 bg-red-500/10 border border-red-500/20 rounded hover:bg-red-500/20 text-red-600 transition-all font-medium flex items-center gap-1.5"
             >
                 <IconTrash size={14} /> Delete
@@ -276,15 +294,17 @@
     <div class="border border-border-subtle rounded-xl bg-background overflow-hidden min-h-[500px] shadow-sm">
         <div class="bg-surface px-6 py-3 border-b border-border-subtle grid grid-cols-12 items-center gap-4">
             <div class="col-span-4 text-[10px] font-bold tracking-widest uppercase text-muted-foreground flex items-center gap-3">
-                <input type="checkbox" checked={isAllSelected} on:change={toggleSelectAll} class="rounded border-border-subtle bg-background text-indigo-600 focus:ring-indigo-500" />
+                <input type="checkbox" checked={isAllSelected} on:change={toggleSelectAll} class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500" />
                 Email
             </div>
             <div class="col-span-3 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Name</div>
             {#if showGroups}
                 <div class="col-span-2 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Groups</div>
-                <div class="col-span-2 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
+                <div class="col-span-1 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
+                <div class="col-span-1 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
             {:else}
-                <div class="col-span-4 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
+                <div class="col-span-2 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
+                <div class="col-span-2 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
             {/if}
             <div class="col-span-1 text-right text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Actions</div>
         </div>
@@ -312,7 +332,7 @@
                                 type="checkbox" 
                                 checked={selectedContactIds.has(contact.id)} 
                                 on:change={() => toggleSelect(contact.id)} 
-                                class="rounded border-border-subtle bg-background text-indigo-600 focus:ring-indigo-500"
+                                class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500"
                             />
                             <div class="font-medium text-[13px] text-foreground truncate">{contact.email}</div>
                         </div>
@@ -344,24 +364,26 @@
                                     <span class="text-[11px] text-muted-foreground/50">—</span>
                                 {/if}
                             </div>
-                            <div class="col-span-2 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
+                            <div class="col-span-1 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
+                            <div class="col-span-1 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.updated_at)}</div>
                         {:else}
-                            <div class="col-span-4 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
+                            <div class="col-span-2 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
+                            <div class="col-span-2 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.updated_at)}</div>
                         {/if}
                         
-                        <div class="col-span-1 text-right flex justify-end gap-1">
+                        <div class="col-span-1 text-right flex justify-end gap-0.5">
                             {#if isEditing}
                                 <button on:click={() => saveEdit(contact)} disabled={isSaving} class="text-[11px] font-bold text-indigo-500 hover:text-indigo-600 uppercase tracking-widest px-2 py-1">Save</button>
                                 <button on:click={cancelEdit} class="text-[11px] font-bold text-muted-foreground hover:text-foreground uppercase tracking-widest px-2 py-1">Cancel</button>
                             {:else}
-                                <button on:click={() => openGroupModal([contact.id])} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors text-[10px] font-bold uppercase tracking-widest mr-1">
-                                    Groups
+                                <button on:click={() => openGroupModal([contact.id])} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Manage Groups">
+                                    <IconTags size={16} />
                                 </button>
                                 <button on:click={() => startEdit(contact)} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Edit">
                                     <IconEdit size={16} />
                                 </button>
                                 <button 
-                                    on:click={() => { selectedContactIds.clear(); selectedContactIds.add(contact.id); bulkDelete(); }}
+                                    on:click={() => requestDelete(contact.id)}
                                     class="p-1.5 rounded-full hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-colors" 
                                     title="Delete"
                                 >
@@ -445,4 +467,15 @@
         </div>
     </div>
 </div>
+{/if}
+
+{#if showDeleteConfirm}
+<ConfirmationModal
+    title={`Delete Contact${deleteConfirmData.isBulk && selectedContactIds.size > 1 ? 's' : ''}`}
+    message={`Are you sure you want to delete ${deleteConfirmData.isBulk ? selectedContactIds.size : 1} contact${(deleteConfirmData.isBulk && selectedContactIds.size > 1) || (!deleteConfirmData.isBulk) ? 's' : ''}? This action cannot be undone.`}
+    confirmText="Delete"
+    isDestructive={true}
+    on:confirm={executeDelete}
+    on:cancel={() => showDeleteConfirm = false}
+/>
 {/if}
