@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
+from sqlalchemy import or_
 
 from app.database import get_db
 from app.models import User, Group, Contact, GroupMembership
@@ -61,9 +62,41 @@ def add_contacts_to_group(group_id: str, req: ContactIds, user: User = Depends(g
     return {"status": "ok", "added": added}
 
 @router.get("/{group_id}/contacts")
-def get_group_contacts(group_id: str, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
+def get_group_contacts(group_id: str, search: Optional[str] = None, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     group = db.query(Group).filter(Group.user_id == user.id, Group.id == group_id).first()
     if not group:
         raise HTTPException(status_code=404, detail="Group not found")
-    return [c for c in group.contacts]
+        
+    query = db.query(Contact).options(selectinload(Contact.groups)).join(GroupMembership).filter(
+        Contact.user_id == user.id,
+        GroupMembership.group_id == group.id
+    )
+    
+    if search:
+        search_term = f"%{search}%"
+        query = query.filter(
+            or_(
+                Contact.email.ilike(search_term),
+                Contact.first_name.ilike(search_term),
+                Contact.last_name.ilike(search_term)
+            )
+        )
+        
+    contacts = query.all()
+    
+    result = []
+    for c in contacts:
+        contact_dict = {
+            "id": c.id,
+            "email": c.email,
+            "first_name": c.first_name,
+            "last_name": c.last_name,
+            "unsubscribed": c.unsubscribed,
+            "custom_data": c.custom_data,
+            "created_at": c.created_at,
+            "groups": [{"id": g.id, "name": g.name} for g in c.groups]
+        }
+        result.append(contact_dict)
+    
+    return result
 
