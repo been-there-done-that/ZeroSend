@@ -4,16 +4,11 @@
     import { IconEye, IconEyeOff } from '@tabler/icons-svelte';
     import favicon from '$lib/assets/favicon.svg';
     import { toast } from 'svelte-sonner';
+    import { api } from '$lib/api.svelte';
 
     onMount(async () => {
-        try {
-            const res = await fetch('/api/auth/me');
-            if (res.ok) {
-                goto('/d/dashboard');
-            }
-        } catch (e) {
-            // Not authenticated, stay on login page
-        }
+        const result = await api.auth.me();
+        if (!result.error) goto('/d/dashboard');
     });
 
     let email = $state('');
@@ -51,23 +46,13 @@
 
         if (isValid) {
             isSubmitting = true;
-            try {
-                const res = await fetch('/api/auth/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password })
-                });
-                if (res.ok) {
-                    window.location.href = '/d/dashboard';
-                } else {
-                    const data = await res.json();
-                    toast.error(data.detail || 'Login failed');
-                }
-            } catch (err) {
-                toast.error('Network error. Please try again.');
-            } finally {
-                isSubmitting = false;
+            const result = await api.auth.login({ email, password });
+            if (result.error) {
+                toast.error(result.error);
+            } else {
+                window.location.href = '/d/dashboard';
             }
+            isSubmitting = false;
         }
     }
 </script>

@@ -1,59 +1,32 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
     import { IconPlus, IconWorld, IconTrash, IconChevronRight, IconCheck, IconAlertCircle, IconClock } from '@tabler/icons-svelte';
     import { toast } from 'svelte-sonner';
     import type { Domain } from '$lib/types';
     import { fly, scale } from 'svelte/transition';
     import { goto } from '$app/navigation';
     import { focusTrap } from '$lib/actions';
+    import { api, createQuery } from '$lib/api.svelte';
 
-    let domains: Domain[] = $state([]);
-    let isLoading = $state(true);
     let showAddModal = $state(false);
     let domainName = $state('');
     let isSubmitting = $state(false);
 
-    onMount(async () => {
-        await fetchDomains();
-        isLoading = false;
-    });
-
-    async function fetchDomains() {
-        try {
-            const res = await fetch('/api/v1/domains');
-            if (res.ok) domains = await res.json();
-        } catch (e) {
-            toast.error('Failed to load domains');
-        }
-    }
+    const domainsQuery = createQuery(() => api.domains.list());
 
     async function handleAddDomain(e: Event) {
         e.preventDefault();
         isSubmitting = true;
 
-        try {
-            const res = await fetch('/api/v1/domains', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: domainName })
-            });
-
-            if (res.ok) {
-                const added = await res.json();
-                domains = [...domains, added];
-                showAddModal = false;
-                domainName = '';
-                toast.success('Domain added. Please configure DNS records.');
-                goto(`/d/domains/${added.id}`);
-            } else {
-                const err = await res.json();
-                toast.error(err.detail || 'Failed to add domain');
-            }
-        } catch (e) {
-            toast.error('Network error');
-        } finally {
-            isSubmitting = false;
+        const result = await api.domains.create(domainName);
+        if (result.error) {
+            toast.error(result.error);
+        } else {
+            showAddModal = false;
+            domainName = '';
+            toast.success('Domain added. Please configure DNS records.');
+            goto(`/d/domains/${result.data!.id}`);
         }
+        isSubmitting = false;
     }
 
     function formatDate(dateStr: string) {
@@ -82,13 +55,15 @@
         </button>
     </div>
 
-    {#if isLoading}
+    {#if domainsQuery.loading}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             {#each Array(2) as _}
                 <div class="h-40 bg-muted/20 animate-pulse rounded-xl border border-border-subtle"></div>
             {/each}
         </div>
-    {:else if domains.length === 0}
+    {:else if domainsQuery.error}
+        <div class="text-center py-12 text-red-500">{domainsQuery.error}</div>
+    {:else if !domainsQuery.data || domainsQuery.data.length === 0}
         <div class="flex flex-col items-center justify-center py-20 bg-muted/10 rounded-xl border border-dashed border-border-subtle">
             <IconWorld size={48} class="text-muted-foreground/30 mb-4" />
             <h3 class="text-sm font-medium text-foreground">No domains added</h3>
@@ -102,7 +77,7 @@
         </div>
     {:else}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {#each domains as domain}
+            {#each domainsQuery.data ?? [] as domain}
                 <button 
                     onclick={() => goto(`/d/domains/${domain.id}`)}
                     class="group relative flex flex-col bg-background border border-border-subtle hover:border-indigo-500/50 rounded-xl transition-all shadow-sm hover:shadow-md text-left overflow-hidden"

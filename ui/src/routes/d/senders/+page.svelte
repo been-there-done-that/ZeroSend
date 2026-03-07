@@ -1,14 +1,11 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
     import { IconPlus, IconDots, IconTrash, IconChevronRight, IconCheck, IconAlertCircle } from '@tabler/icons-svelte';
     import { toast } from 'svelte-sonner';
     import type { Sender, Domain } from '$lib/types';
     import { scale, fly } from 'svelte/transition';
     import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
+    import { api, createQuery } from '$lib/api.svelte';
 
-    let senders: Sender[] = $state([]);
-    let domains: Domain[] = $state([]);
-    let isLoading = $state(true);
     let showAddModal = $state(false);
     let showDeleteConfirm = $state(false);
     let senderToDelete: Sender | null = $state(null);
@@ -21,59 +18,30 @@
     });
     let isSubmitting = $state(false);
 
-    onMount(async () => {
-        await Promise.all([fetchSenders(), fetchDomains()]);
-        isLoading = false;
-    });
+    const sendersQuery = createQuery(() => api.senders.list());
+    const domainsQuery = createQuery(() => api.domains.list());
 
-    async function fetchSenders() {
-        try {
-            const res = await fetch('/api/v1/senders');
-            if (res.ok) senders = await res.json();
-        } catch (e) {
-            toast.error('Failed to load senders');
-        }
-    }
-
-    async function fetchDomains() {
-        try {
-            const res = await fetch('/api/v1/domains');
-            if (res.ok) domains = await res.json();
-        } catch (e) {
-            toast.error('Failed to load domains');
-        }
-    }
+    let isLoading = $derived(sendersQuery.loading || domainsQuery.loading);
+    let senders = $derived(sendersQuery.data ?? []);
+    let domains = $derived(domainsQuery.data ?? []);
 
     async function handleAddSender(e: Event) {
         e.preventDefault();
         isSubmitting = true;
 
-        try {
-            const res = await fetch('/api/v1/senders', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(newSender)
-            });
-
-            if (res.ok) {
-                const added = await res.json();
-                senders = [...senders, added];
-                showAddModal = false;
-                newSender = { name: '', from_email: '', reply_to: '' };
-                toast.success('Sender added successfully');
-                
-                if (!added.is_verified) {
-                    toast.info(`Domain for ${added.from_email} is not verified. Check Domains section.`);
-                }
-            } else {
-                const err = await res.json();
-                toast.error(err.detail || 'Failed to add sender');
+        const result = await api.senders.create(newSender);
+        if (result.error) {
+            toast.error(result.error);
+        } else {
+            showAddModal = false;
+            newSender = { name: '', from_email: '', reply_to: '' };
+            toast.success('Sender added successfully');
+            if (!result.data!.is_verified) {
+                toast.info(`Domain for ${result.data!.from_email} is not verified. Check Domains section.`);
             }
-        } catch (e) {
-            toast.error('Network error');
-        } finally {
-            isSubmitting = false;
+            sendersQuery.refetch();
         }
+        isSubmitting = false;
     }
 
     async function confirmDelete(sender: Sender) {
@@ -84,20 +52,15 @@
     async function handleDelete() {
         if (!senderToDelete) return;
 
-        try {
-            const res = await fetch(`/api/v1/senders/${senderToDelete.id}`, { method: 'DELETE' });
-            if (res.ok) {
-                senders = senders.filter(s => s.id !== senderToDelete?.id);
-                toast.success('Sender deleted');
-            } else {
-                toast.error('Failed to delete sender');
-            }
-        } catch (e) {
-            toast.error('Network error');
-        } finally {
-            showDeleteConfirm = false;
-            senderToDelete = null;
+        const result = await api.senders.delete(senderToDelete.id);
+        if (result.error) {
+            toast.error(result.error);
+        } else {
+            toast.success('Sender deleted');
+            sendersQuery.refetch();
         }
+        showDeleteConfirm = false;
+        senderToDelete = null;
     }
 
     // Check if a sender's domain is verified

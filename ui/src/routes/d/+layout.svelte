@@ -13,6 +13,7 @@
   } from '@tabler/icons-svelte';
   import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
   import { authState } from '$lib/stores/auth.svelte';
+  import { api } from '$lib/api.svelte';
   
   let { children } = $props();
 
@@ -41,17 +42,13 @@
   });
 
   onMount(async () => {
-    try {
-      const res = await fetch('/api/auth/me');
-      if (!res.ok) {
-        goto('/login');
-        return;
-      }
-      currentUser = await res.json();
-      authState.user = currentUser;
-    } catch (e) {
+    const result = await api.auth.me();
+    if (result.error) {
       goto('/login');
+      return;
     }
+    currentUser = result.data;
+    authState.user = currentUser;
   });
 
   // Helper function to check if a path is active or a sub-route of it
@@ -60,7 +57,7 @@
   }
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await api.auth.logout();
     goto('/login');
   }
 </script>

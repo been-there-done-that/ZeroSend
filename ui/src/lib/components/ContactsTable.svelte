@@ -3,6 +3,7 @@
     import { IconEdit, IconTrash, IconSearch, IconChevronDown, IconUsers, IconBlocks, IconX } from '@tabler/icons-svelte';
     import { toast } from 'svelte-sonner';
     import ConfirmationModal from './ConfirmationModal.svelte';
+    import { api } from '$lib/api.svelte';
 
     let {
         apiUrl,
@@ -59,21 +60,18 @@
 
     async function fetchContacts() {
         isLoading = true;
-        try {
-            const [contactsRes, groupsRes] = await Promise.all([
-                fetch(new URL(apiUrl + (searchQuery ? `?search=${searchQuery}` : ''), window.location.origin)),
-                fetch('/api/v1/groups')
-            ]);
-            
-            if (contactsRes.ok) contacts = await contactsRes.json();
-            if (groupsRes.ok) allGroups = await groupsRes.json();
-            
-            selectedContactIds.clear();
-        } catch (err) {
-            toast.error("Network error");
-        } finally {
-            isLoading = false;
-        }
+        const contactUrl = apiUrl + (searchQuery ? `?search=${searchQuery}` : '');
+        
+        const [contactsResult, groupsResult] = await Promise.all([
+            api.get<Contact[]>(contactUrl),
+            api.groups.list()
+        ]);
+        
+        if (contactsResult.data) contacts = contactsResult.data;
+        if (groupsResult.data) allGroups = groupsResult.data;
+        
+        selectedContactIds.clear();
+        isLoading = false;
     }
 
     function handleSearch() {
@@ -110,25 +108,15 @@
 
     async function saveEdit(c: Contact) {
         isSaving = true;
-        try {
-            const res = await fetch(`/api/v1/contacts/${c.id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: editEmail, first_name: editFirstName, last_name: editLastName })
-            });
-            if (res.ok) {
-                const updated = await res.json();
-                contacts = contacts.map(x => x.id === c.id ? { ...x, email: updated.email, first_name: updated.first_name, last_name: updated.last_name } : x);
-                editingContactId = null;
-                toast.success("Contact updated");
-            } else {
-                toast.error("Failed to update contact");
-            }
-        } catch (err) {
-            toast.error("Network error");
-        } finally {
-            isSaving = false;
+        const result = await api.contacts.update(c.id, { email: editEmail, first_name: editFirstName, last_name: editLastName });
+        if (result.error) {
+            toast.error("Failed to update contact");
+        } else {
+            contacts = contacts.map(x => x.id === c.id ? { ...x, email: result.data!.email, first_name: result.data!.first_name, last_name: result.data!.last_name } : x);
+            editingContactId = null;
+            toast.success("Contact updated");
         }
+        isSaving = false;
     }
 
     function requestDelete(id: string) {
@@ -146,34 +134,22 @@
         showDeleteConfirm = false;
         isDeleting = true;
         
-        try {
-            let res;
-            if (deleteConfirmData.isBulk) {
-                const idsToDelete = Array.from(selectedContactIds);
-                res = await fetch(`/api/v1/contacts`, {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contact_ids: idsToDelete })
-                });
-            } else {
-                res = await fetch(`/api/v1/contacts/${deleteConfirmData.id}`, {
-                    method: 'DELETE'
-                });
-            }
-
-            if (res.ok) {
-                const msg = deleteConfirmData.isBulk ? `${selectedContactIds.size} contacts deleted` : `Contact deleted`;
-                toast.success(msg);
-                selectedContactIds.clear();
-                fetchContacts();
-            } else {
-                toast.error("Failed to delete");
-            }
-        } catch (err) {
-            toast.error("Error connecting to server");
-        } finally {
-            isDeleting = false;
+        let result;
+        if (deleteConfirmData.isBulk) {
+            result = await api.contacts.bulkDelete(Array.from(selectedContactIds));
+        } else {
+            result = await api.contacts.delete(deleteConfirmData.id!);
         }
+
+        if (result.error) {
+            toast.error("Failed to delete");
+        } else {
+            const msg = deleteConfirmData.isBulk ? `${selectedContactIds.size} contacts deleted` : `Contact deleted`;
+            toast.success(msg);
+            selectedContactIds.clear();
+            fetchContacts();
+        }
+        isDeleting = false;
     }
 
     function openGroupModal(targetIds: string[]) {
@@ -223,29 +199,20 @@
         }
 
         processingGroups = true;
-        try {
-            const res = await fetch('/api/v1/contacts/bulk-groups', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contact_ids: selectedForGroups,
-                    group_ids_to_add: adds,
-                    group_ids_to_remove: removes
-                })
-            });
-            
-            if (res.ok) {
-                toast.success("Groups updated successfully");
-                showGroupModal = false;
-                fetchContacts(); // Reload data to show updated groups
-            } else {
-                toast.error("Failed to update groups");
-            }
-        } catch (err) {
-            toast.error("Network error");
-        } finally {
-            processingGroups = false;
+        const result = await api.contacts.bulkGroups({
+            contact_ids: selectedForGroups,
+            group_ids_to_add: adds,
+            group_ids_to_remove: removes
+        });
+        
+        if (result.error) {
+            toast.error("Failed to update groups");
+        } else {
+            toast.success("Groups updated successfully");
+            showGroupModal = false;
+            fetchContacts();
         }
+        processingGroups = false;
     }
 
     function formatDate(dateStr: string) {

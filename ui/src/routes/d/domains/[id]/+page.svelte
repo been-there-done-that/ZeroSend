@@ -7,87 +7,42 @@
     import { page } from '$app/state';
     import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
     import type { Domain, DNSRecord } from '$lib/types';
+    import { api, createQuery } from '$lib/api.svelte';
 
-    let domain = $state<Domain | null>(null);
-    let dnsRecords = $state<DNSRecord[]>([]);
-    let isLoadingDomain = $state(true);
-    let isLoadingDNS = $state(true);
     let isVerifying = $state(false);
     let showDeleteConfirm = $state(false);
 
-    onMount(async () => {
-        const domainId = page.params.id;
-        if (domainId) {
-            await Promise.all([
-                fetchDomainDetails(domainId),
-                fetchDNSRecords(domainId)
-            ]);
-        }
-    });
+    const domainId = page.params.id;
 
-    async function fetchDomainDetails(id: string) {
-        isLoadingDomain = true;
-        try {
-            const res = await fetch(`/api/v1/domains/${id}`);
-            if (res.ok) {
-                domain = await res.json();
-            } else {
-                toast.error('Failed to load domain details');
-                // Optional: redirect to list if 404
-                if (res.status === 404) goto('/d/domains');
-            }
-        } catch (e) {
-            toast.error('Network error loading domain');
-        } finally {
-            isLoadingDomain = false;
-        }
-    }
+    const domainQuery = createQuery(() => api.domains.get(domainId));
+    const dnsQuery = createQuery(() => api.domains.dns(domainId));
 
-    async function fetchDNSRecords(id: string) {
-        isLoadingDNS = true;
-        try {
-            const res = await fetch(`/api/v1/domains/${id}/dns`);
-            if (res.ok) {
-                dnsRecords = await res.json();
-            }
-        } catch (e) {
-            // Error handled by the parallel fetch pattern or just ignored for individual records
-        } finally {
-            isLoadingDNS = false;
-        }
-    }
+    // Reactive alias for convenience in template
+    let domain = $derived(domainQuery.data);
 
     async function handleVerify() {
         if (!domain) return;
         isVerifying = true;
-        try {
-            const res = await fetch(`/api/v1/domains/${domain.id}/verify`, { method: 'POST' });
-            if (res.ok) {
-                const result = await res.json();
-                if (result.status === 'verified') {
-                    domain.status = 'verified';
-                    toast.success('Domain verified successfully!');
-                } else {
-                    toast.error('DNS records not yet propagated. Please try again later.');
-                }
-            }
-        } catch (e) {
+        const result = await api.domains.verify(domain.id);
+        if (result.error) {
             toast.error('Verification failed');
-        } finally {
-            isVerifying = false;
+        } else if (result.data?.status === 'verified') {
+            toast.success('Domain verified successfully!');
+            domainQuery.refetch();
+        } else {
+            toast.error('DNS records not yet propagated. Please try again later.');
         }
+        isVerifying = false;
     }
 
     async function handleDelete() {
         if (!domain) return;
-        try {
-            const res = await fetch(`/api/v1/domains/${domain.id}`, { method: 'DELETE' });
-            if (res.ok) {
-                toast.success('Domain deleted');
-                goto('/d/domains');
-            }
-        } catch (e) {
+        const result = await api.domains.delete(domain.id);
+        if (result.error) {
             toast.error('Failed to delete domain');
+        } else {
+            toast.success('Domain deleted');
+            goto('/d/domains');
         }
     }
 
@@ -106,7 +61,7 @@
 </script>
 
 <div class="max-w-5xl mx-auto space-y-8">
-    {#if isLoadingDomain}
+    {#if domainQuery.loading}
         <div class="flex items-start justify-between">
             <div class="space-y-4 w-full max-w-md">
                 <div class="h-4 w-20 bg-muted animate-pulse rounded"></div>
@@ -114,6 +69,11 @@
                 <div class="h-4 w-48 bg-muted animate-pulse rounded"></div>
             </div>
             <div class="h-10 w-10 bg-muted animate-pulse rounded-md"></div>
+        </div>
+    {:else if domainQuery.error}
+        <div class="text-center py-12 text-red-500">
+            <p>{domainQuery.error}</p>
+            <button onclick={() => goto('/d/domains')} class="mt-4 text-muted-foreground hover:text-foreground text-sm">← Back to Domains</button>
         </div>
     {:else if domain}
         <div class="flex items-start justify-between">
@@ -186,14 +146,14 @@
                     <tr class="bg-muted/10">
                         <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Status</th>
                         <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Type</th>
-                        <th class="px-6 py-3 text-[10px) font-black uppercase tracking-widest text-muted-foreground">Name</th>
+                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Name</th>
                         <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Content</th>
                         <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">TTL</th>
                         <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Priority</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border-subtle">
-                    {#if isLoadingDNS}
+                    {#if dnsQuery.loading}
                         {#each Array(5) as _}
                             <tr class="animate-pulse">
                                 <td class="px-6 py-4">
@@ -216,8 +176,8 @@
                                 </td>
                             </tr>
                         {/each}
-                    {:else}
-                        {#each dnsRecords as record}
+                    {:else if dnsQuery.data}
+                        {#each dnsQuery.data as record}
                             <tr class="group hover:bg-muted/5 transition-colors">
                                 <td class="px-6 py-4">
                                     <div class="flex items-center gap-1.5 text-[10px] font-black tracking-wider uppercase {record.status === 'VERIFIED' ? 'text-emerald-500' : 'text-amber-500'}">

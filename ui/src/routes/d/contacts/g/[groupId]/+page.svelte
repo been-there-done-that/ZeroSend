@@ -1,21 +1,16 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
     import { page } from '$app/state';
     import { IconArrowLeft } from '@tabler/icons-svelte';
     import { goto } from '$app/navigation';
     import ContactsTable from '$lib/components/ContactsTable.svelte';
+    import { api, createQuery } from '$lib/api.svelte';
 
     let groupId = $derived(page.params.groupId);
-    let groupName = $state('Group Contacts');
 
-    onMount(async () => {
-        // Fetch group name
-        const res = await fetch('/api/v1/groups');
-        if (res.ok) {
-            const groups = await res.json();
-            const group = groups.find((g: any) => g.id === groupId);
-            if (group) groupName = group.name;
-        }
+    const groupsQuery = createQuery(() => api.groups.list());
+    let groupName = $derived.by(() => {
+        const group = groupsQuery.data?.find((g) => g.id === groupId);
+        return group?.name ?? 'Group Contacts';
     });
 
     let apiUrl = $derived(`/api/v1/groups/${groupId}/contacts`);

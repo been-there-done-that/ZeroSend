@@ -6,6 +6,7 @@
 	} from '@tabler/icons-svelte';
 	import { toast } from 'svelte-sonner';
 	import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
+	import { api } from '$lib/api.svelte';
 
 	interface UserProfile {
 		id: string;
@@ -103,25 +104,15 @@
 			return;
 		}
 		saving = true;
-		try {
-			const res = await fetch('/api/auth/me', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ name: nameInput.trim() })
-			});
-			if (res.ok) {
-				const updated = await res.json();
-				user = updated;
-				editingName = false;
-				toast.success('Name updated');
-			} else {
-				toast.error('Failed to update name');
-			}
-		} catch {
+		const result = await api.auth.updateMe({ name: nameInput.trim() });
+		if (result.error) {
 			toast.error('Failed to update name');
-		} finally {
-			saving = false;
+		} else {
+			user = result.data as UserProfile;
+			editingName = false;
+			toast.success('Name updated');
 		}
+		saving = false;
 	}
 
 	function handleNameKeydown(e: KeyboardEvent) {
@@ -139,21 +130,17 @@
 		const session = sessions.find(s => s.id === id);
 		const isCurrent = session?.is_current;
 		
-		try {
-			const res = await fetch(`/api/auth/sessions/${id}`, { method: 'DELETE' });
-			if (res.ok) {
-				if (isCurrent) {
-					toast.success('Current session revoked, logging out...');
-					window.location.href = '/login';
-				} else {
-					sessions = sessions.filter(s => s.id !== id);
-					toast.success('Session revoked');
-				}
-			} else {
-				toast.error('Failed to revoke session');
-			}
-		} catch {
+		const result = await api.auth.deleteSession(id);
+		if (result.error) {
 			toast.error('Failed to revoke session');
+		} else {
+			if (isCurrent) {
+				toast.success('Current session revoked, logging out...');
+				window.location.href = '/login';
+			} else {
+				sessions = sessions.filter(s => s.id !== id);
+				toast.success('Session revoked');
+			}
 		}
 	}
 
@@ -171,34 +158,25 @@
 	}
 
 	async function revokeAllSessions() {
-		try {
-			const res = await fetch('/api/auth/sessions', { method: 'DELETE' });
-			if (res.ok) {
-				toast.success('All sessions revoked');
-				window.location.href = '/login';
-			} else {
-				toast.error('Failed to revoke sessions');
-			}
-		} catch {
+		const result = await api.auth.deleteAllSessions();
+		if (result.error) {
 			toast.error('Failed to revoke sessions');
-		} finally {
-			showRevokeAllConfirm = false;
+		} else {
+			toast.success('All sessions revoked');
+			window.location.href = '/login';
 		}
+		showRevokeAllConfirm = false;
 	}
 
 	onMount(async () => {
-		try {
-			const [meRes, sessRes] = await Promise.all([
-				fetch('/api/auth/me'),
-				fetch('/api/auth/sessions')
-			]);
-			if (meRes.ok) user = await meRes.json();
-			if (sessRes.ok) sessions = await sessRes.json();
-		} catch (e) {
-			toast.error('Failed to load profile data');
-		} finally {
-			loading = false;
-		}
+		const [meResult, sessResult] = await Promise.all([
+			api.auth.me(),
+			api.auth.sessions()
+		]);
+		if (meResult.data) user = meResult.data as UserProfile;
+		if (sessResult.data) sessions = sessResult.data;
+		if (meResult.error) toast.error('Failed to load profile data');
+		loading = false;
 	});
 </script>
 

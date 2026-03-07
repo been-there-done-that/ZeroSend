@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
     import { 
         IconUsers, IconPlus, IconUpload, IconChevronDown, 
         IconDotsVertical, IconArrowLeft, IconEdit, IconTrash,
@@ -10,10 +9,7 @@
     import { toast } from 'svelte-sonner';
     import AddContactModal from '$lib/components/AddContactModal.svelte';
     import type { Contact, Group } from '$lib/types';
-
-    let contacts = $state<Contact[]>([]);
-    let groups = $state<Group[]>([]);
-    let isLoading = $state(true);
+    import { api, createQuery } from '$lib/api.svelte';
 
     // Accordion state
     let expandedGroupId = $state<string | null>(null);
@@ -24,23 +20,16 @@
     let showAddDropdown = $state(false);
     let showAddModal = $state(false);
 
-    onMount(fetchOverview);
+    const contactsQuery = createQuery(() => api.contacts.list());
+    const groupsQuery = createQuery(() => api.groups.list());
 
-    async function fetchOverview() {
-        isLoading = true;
-        try {
-            const [contactsRes, groupsRes] = await Promise.all([
-                fetch('/api/v1/contacts'),
-                fetch('/api/v1/groups')
-            ]);
-            
-            if (contactsRes.ok) contacts = await contactsRes.json();
-            if (groupsRes.ok) groups = await groupsRes.json();
-        } catch (err) {
-            toast.error("Failed to load audience data");
-        } finally {
-            isLoading = false;
-        }
+    let isLoading = $derived(contactsQuery.loading || groupsQuery.loading);
+    let contacts = $derived(contactsQuery.data ?? []);
+    let groups = $derived(groupsQuery.data ?? []);
+
+    function refreshAll() {
+        contactsQuery.refetch();
+        groupsQuery.refetch();
     }
 
     async function selectCategory(id: string, name: string, type: 'global' | 'group') {
@@ -60,17 +49,13 @@
         
         if (!groupPreviews[id]) {
             loadingPreviews[id] = true;
-            try {
-                const res = await fetch(`/api/v1/groups/${id}/contacts`);
-                if (res.ok) {
-                    const data = await res.json();
-                    groupPreviews[id] = data.slice(0, 5);
-                }
-            } catch (err) {
+            const result = await api.groups.contacts(id);
+            if (result.data) {
+                groupPreviews[id] = result.data.slice(0, 5);
+            } else {
                 toast.error("Failed to preview contacts.");
-            } finally {
-                loadingPreviews[id] = false;
             }
+            loadingPreviews[id] = false;
         }
     }
 
@@ -250,4 +235,4 @@
     </div>
 </div>
 
-<AddContactModal bind:show={showAddModal} onSuccess={fetchOverview} />
+<AddContactModal bind:show={showAddModal} onSuccess={refreshAll} />

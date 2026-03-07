@@ -6,6 +6,7 @@
     import { IconUserPlus, IconX } from '@tabler/icons-svelte';
     import CustomSelect from './CustomSelect.svelte';
     import { onMount } from 'svelte';
+    import { api } from '$lib/api.svelte';
 
 	let {
 		show = $bindable(),
@@ -28,14 +29,8 @@
 	}
 
     onMount(async () => {
-        try {
-            const res = await fetch('/api/v1/groups');
-            if (res.ok) {
-                groups = await res.json();
-            }
-        } catch (err) {
-            console.error("Failed to load groups for modal");
-        }
+        const result = await api.groups.list();
+        if (result.data) groups = result.data;
     });
 
     async function handleSave() {
@@ -45,31 +40,21 @@
         }
 
         isSaving = true;
-        try {
-            const res = await fetch('/api/v1/contacts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email,
-                    first_name: firstName || null,
-                    last_name: lastName || null,
-                    group_ids: selectedGroupIds.length > 0 ? selectedGroupIds : null
-                })
-            });
+        const result = await api.contacts.create({
+            email,
+            first_name: firstName || null,
+            last_name: lastName || null,
+            group_ids: selectedGroupIds.length > 0 ? selectedGroupIds : null
+        });
 
-            if (res.ok) {
-                toast.success("Contact added successfully");
-                if (onSuccess) onSuccess();
-                close();
-            } else {
-                const data = await res.json();
-                toast.error(data.detail || "Failed to add contact");
-            }
-        } catch (err) {
-            toast.error("Error connecting to server");
-        } finally {
-            isSaving = false;
+        if (result.error) {
+            toast.error(result.error);
+        } else {
+            toast.success("Contact added successfully");
+            if (onSuccess) onSuccess();
+            close();
         }
+        isSaving = false;
     }
 
     $inspect(selectedGroupIds)

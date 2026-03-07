@@ -6,6 +6,7 @@
     import { authState } from '$lib/stores/auth.svelte';
     import CustomSelect from '$lib/components/CustomSelect.svelte';
     import CustomCombobox from '$lib/components/CustomCombobox.svelte';
+    import { api } from '$lib/api.svelte';
 
 
     // ── State ──
@@ -58,10 +59,8 @@
 
     // ── Lifecycle ──
     onMount(async () => {
-        try {
-            const res = await fetch('/api/v1/groups');
-            if (res.ok) groups = await res.json();
-        } catch (e) { /* ignore */ }
+        const result = await api.groups.list();
+        if (result.data) groups = result.data;
     });
 
     // ── Auto-mapping heuristic ──
@@ -113,32 +112,25 @@
         const formData = new FormData();
         formData.append('file', file);
 
-        try {
-            const res = await fetch('/api/v1/imports/parse-file', {
-                method: 'POST',
-                body: formData
-            });
+        const result = await api.imports.parseFile(formData);
 
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.detail || 'Failed to parse file');
-            }
-
-            const data = await res.json();
-            fileHeaders = data.headers;
-            fileRows = data.rows;
-            totalRows = data.total;
-
-            if (totalRows === 0) throw new Error('No data rows found in file.');
-
-            columnMapping = autoMap(fileHeaders);
-            step = 2;
-        } catch (e: any) {
-            errorMsg = e.message;
+        if (result.error) {
+            errorMsg = result.error;
             uploadedFileName = '';
-        } finally {
-            isUploading = false;
+        } else {
+            fileHeaders = result.data!.headers;
+            fileRows = result.data!.rows;
+            totalRows = result.data!.total;
+
+            if (totalRows === 0) {
+                errorMsg = 'No data rows found in file.';
+                uploadedFileName = '';
+            } else {
+                columnMapping = autoMap(fileHeaders);
+                step = 2;
+            }
         }
+        isUploading = false;
     }
 
     function removeFile() {
@@ -208,30 +200,23 @@
                 if (existingGroup) {
                     group_ids.push(existingGroup.id);
                 } else {
-                    const groupRes = await fetch('/api/v1/groups', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ name: groupName.trim() })
-                    });
-                    if (groupRes.ok) {
-                        const groupData = await groupRes.json();
-                        group_ids.push(groupData.id);
+                    const groupResult = await api.groups.create({ name: groupName.trim() });
+                    if (groupResult.data) {
+                        group_ids.push(groupResult.data.id);
                     }
                 }
             }
 
 
-            const res = await fetch('/api/v1/imports/bulk', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ contacts, group_ids: group_ids.length > 0 ? group_ids : undefined })
-            });
+            const result = await api.imports.bulk({ contacts, group_ids: group_ids.length > 0 ? group_ids : undefined });
 
-            const result = await res.json();
-            importResult = result;
-
-            toast.success(`Imported ${importResult.added} contacts!`);
-            step = 4;
+            if (result.error) {
+                errorMsg = result.error;
+            } else {
+                importResult = result.data;
+                toast.success(`Imported ${importResult.added} contacts!`);
+                step = 4;
+            }
 
         } catch (e: any) {
             errorMsg = e.message;
