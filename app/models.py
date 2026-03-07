@@ -119,6 +119,7 @@ class Domain(Base):
     name = Column(String(255), nullable=False)
     status = Column(String(50), default="pending") # pending, verified, failed
     region = Column(String(50), default="us-east-1")
+    dkim_tokens = Column(JSON, nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
