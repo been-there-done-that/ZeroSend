@@ -94,6 +94,7 @@ def get_group_contacts(group_id: str, search: Optional[str] = None, user: User =
             "unsubscribed": c.unsubscribed,
             "custom_data": c.custom_data,
             "created_at": c.created_at,
+            "updated_at": c.updated_at,
             "groups": [{"id": g.id, "name": g.name} for g in c.groups]
         }
         result.append(contact_dict)

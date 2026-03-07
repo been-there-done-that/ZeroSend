@@ -36,7 +36,7 @@
         <ContactsTable 
             {apiUrl}
             title={groupName}
-            showGroups={false} 
+            showGroups={true} 
         />
     {/key}
 </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount, createEventDispatcher } from 'svelte';
-    import { IconEdit, IconTrash, IconSearch, IconChevronDown, IconUsers, IconTags } from '@tabler/icons-svelte';
+    import { IconEdit, IconTrash, IconSearch, IconChevronDown, IconUsers, IconBlocks } from '@tabler/icons-svelte';
     import { toast } from 'svelte-sonner';
     import ConfirmationModal from './ConfirmationModal.svelte';
 
@@ -250,9 +250,16 @@
         return d.toLocaleDateString(undefined, { 
             year: 'numeric', month: 'short', day: 'numeric',
             hour: '2-digit', minute: '2-digit'
-        });
+        }).replace(',', '');
     }
 </script>
+
+<svelte:window on:keydown={(e) => {
+    if (e.key === 'Escape') {
+        if (showGroupModal) showGroupModal = false;
+        if (showDeleteConfirm) showDeleteConfirm = false;
+    }
+}} />
 
 <div class="flex flex-col gap-4">
     <!-- Header Controls -->
@@ -291,22 +298,22 @@
     {/if}
 
     <!-- Detail Table View -->
-    <div class="border border-border-subtle rounded-xl bg-background overflow-hidden min-h-[500px] shadow-sm">
-        <div class="bg-surface px-6 py-3 border-b border-border-subtle grid grid-cols-12 items-center gap-4">
-            <div class="col-span-4 text-[10px] font-bold tracking-widest uppercase text-muted-foreground flex items-center gap-3">
+    <div class="border border-border-subtle rounded-xl bg-background overflow-hidden min-h-[500px] shadow-sm flex flex-col">
+        <div class="bg-surface px-6 py-3 border-b border-border-subtle flex items-center gap-4">
+            <div class="w-[30%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground flex items-center gap-3">
                 <input type="checkbox" checked={isAllSelected} on:change={toggleSelectAll} class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500" />
                 Email
             </div>
-            <div class="col-span-3 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Name</div>
+            <div class="w-[20%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Name</div>
             {#if showGroups}
-                <div class="col-span-2 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Groups</div>
-                <div class="col-span-1 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
-                <div class="col-span-1 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
+                <div class="w-[15%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Groups</div>
+                <div class="w-[12%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
+                <div class="w-[12%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
             {:else}
-                <div class="col-span-2 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
-                <div class="col-span-2 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
+                <div class="w-[20%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
+                <div class="w-[19%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
             {/if}
-            <div class="col-span-1 text-right text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Actions</div>
+            <div class="flex-1 text-right text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Actions</div>
         </div>
 
         {#if isLoading}
@@ -323,35 +330,35 @@
                 <p class="text-[13px] text-muted-foreground mt-1">Try adjusting your search or add new contacts.</p>
             </div>
         {:else}
-            <div class="overflow-y-auto max-h-[600px]">
+            <div class="overflow-y-auto flex-1">
                 {#each contacts as contact}
                     {@const isEditing = editingContactId === contact.id}
-                    <div class="px-6 py-3 border-b border-border-subtle/50 hover:bg-hover/30 transition-colors grid grid-cols-12 items-center gap-4 last:border-b-0">
-                        <div class="col-span-4 flex items-center gap-3">
+                    <div class="px-6 py-3 border-b border-border-subtle/50 hover:bg-hover/30 transition-colors flex items-center gap-4 last:border-b-0">
+                        <div class="w-[30%] flex items-center gap-3">
                             <input 
                                 type="checkbox" 
                                 checked={selectedContactIds.has(contact.id)} 
                                 on:change={() => toggleSelect(contact.id)} 
-                                class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500"
+                                class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500 shrink-0"
                             />
-                            <div class="font-medium text-[13px] text-foreground truncate">{contact.email}</div>
+                            <div class="font-medium text-[13px] text-foreground truncate" title={contact.email}>{contact.email}</div>
                         </div>
-                        <div class="col-span-3 flex items-center gap-2">
+                        <div class="w-[20%] flex items-center gap-2">
                             {#if isEditing}
                                 <input type="text" bind:value={editFirstName} placeholder="First" class="w-1/2 px-2 py-1 text-[12px] bg-background border border-border-subtle rounded" />
                                 <input type="text" bind:value={editLastName} placeholder="Last" class="w-1/2 px-2 py-1 text-[12px] bg-background border border-border-subtle rounded" />
                             {:else}
-                                <span class="text-[13px] text-muted-foreground truncate">
+                                <span class="text-[13px] text-muted-foreground truncate" title={`${contact.first_name || ''} ${contact.last_name || ''}`}>
                                     {(contact.first_name || contact.last_name) ? `${contact.first_name || ''} ${contact.last_name || ''}` : '—'}
                                 </span>
                             {/if}
                         </div>
                         
                         {#if showGroups}
-                            <div class="col-span-2 flex flex-wrap gap-1">
+                            <div class="w-[15%] flex flex-wrap gap-1">
                                 {#if contact.groups && contact.groups.length > 0}
                                     {#each contact.groups.slice(0, 2) as group}
-                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface border border-border-subtle text-muted-foreground truncate max-w-[80px]">
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface border border-border-subtle text-muted-foreground truncate max-w-[80px]" title={group.name}>
                                             {group.name}
                                         </span>
                                     {/each}
@@ -364,20 +371,20 @@
                                     <span class="text-[11px] text-muted-foreground/50">—</span>
                                 {/if}
                             </div>
-                            <div class="col-span-1 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
-                            <div class="col-span-1 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.updated_at)}</div>
+                            <div class="w-[12%] text-[11px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
+                            <div class="w-[12%] text-[11px] text-muted-foreground font-mono truncate">{formatDate(contact.updated_at)}</div>
                         {:else}
-                            <div class="col-span-2 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
-                            <div class="col-span-2 text-[12px] text-muted-foreground font-mono truncate">{formatDate(contact.updated_at)}</div>
+                            <div class="w-[20%] text-[11px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
+                            <div class="w-[19%] text-[11px] text-muted-foreground font-mono truncate">{formatDate(contact.updated_at)}</div>
                         {/if}
                         
-                        <div class="col-span-1 text-right flex justify-end gap-0.5">
+                        <div class="flex-1 text-right flex justify-end gap-0.5">
                             {#if isEditing}
                                 <button on:click={() => saveEdit(contact)} disabled={isSaving} class="text-[11px] font-bold text-indigo-500 hover:text-indigo-600 uppercase tracking-widest px-2 py-1">Save</button>
                                 <button on:click={cancelEdit} class="text-[11px] font-bold text-muted-foreground hover:text-foreground uppercase tracking-widest px-2 py-1">Cancel</button>
                             {:else}
                                 <button on:click={() => openGroupModal([contact.id])} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Manage Groups">
-                                    <IconTags size={16} />
+                                    <IconBlocks size={16} />
                                 </button>
                                 <button on:click={() => startEdit(contact)} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Edit">
                                     <IconEdit size={16} />
@@ -399,7 +406,7 @@
 </div>
 
 {#if showGroupModal}
-<div class="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+<div class="fixed inset-0 bg-black/20 z-50 flex items-center justify-center p-4">
     <div class="bg-surface border border-border-subtle shadow-xl rounded-xl w-full max-w-md overflow-hidden">
         <div class="px-6 py-4 border-b border-border-subtle flex justify-between items-center">
             <h3 class="text-[16px] font-semibold text-foreground">Manage Groups</h3>
