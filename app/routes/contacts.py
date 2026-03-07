@@ -6,7 +6,7 @@ from typing import Optional, Dict, Any, List
 from app.database import get_db
 from app.models import User, Contact, Group, GroupMembership
 from app.auth import get_current_user
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 from sqlalchemy import or_
 
 router = APIRouter()
@@ -18,6 +18,7 @@ class ContactCreate(BaseModel):
     custom_data: Optional[Dict[str, Any]] = None
 
 class ContactUpdate(BaseModel):
+    email: Optional[EmailStr] = None
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     unsubscribed: Optional[bool] = None
@@ -33,7 +34,7 @@ class BulkGroupAssignReq(BaseModel):
 
 @router.get("")
 def get_contacts(skip: int = 0, limit: int = 50, search: Optional[str] = None, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
-    query = db.query(Contact).options(selectinload(Contact.groups)).filter(Contact.user_id == user.id)
+    query = db.query(Contact).options(joinedload(Contact.groups)).filter(Contact.user_id == user.id)
     
     if search:
         search_term = f"%{search}%"
@@ -88,6 +89,7 @@ def update_contact(contact_id: str, req: ContactUpdate, user: User = Depends(get
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
         
+    if req.email is not None: contact.email = req.email
     if req.first_name is not None: contact.first_name = req.first_name
     if req.last_name is not None: contact.last_name = req.last_name
     if req.unsubscribed is not None: contact.unsubscribed = req.unsubscribed
@@ -103,16 +105,26 @@ def delete_contact(contact_id: str, user: User = Depends(get_current_user), db: 
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
         
+    # Manual cascade: delete memberships first
+    db.query(GroupMembership).filter(GroupMembership.contact_id == contact_id).delete(synchronize_session=False)
+    
     db.delete(contact)
     db.commit()
     return {"status": "ok"}
 
 @router.delete("")
 def bulk_delete_contacts(req: BulkDeleteReq, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
+    # Manual cascade: delete memberships for all targeted contacts
+    db.query(GroupMembership).filter(
+        GroupMembership.contact_id.in_(req.contact_ids)
+    ).delete(synchronize_session=False)
+    
+    # Process deletions
     db.query(Contact).filter(
         Contact.user_id == user.id,
         Contact.id.in_(req.contact_ids)
     ).delete(synchronize_session=False)
+    
     db.commit()
     return {"status": "ok", "deleted": len(req.contact_ids)}
 
@@ -134,13 +146,22 @@ def bulk_assign_groups(req: BulkGroupAssignReq, user: User = Depends(get_current
         groups_to_add = db.query(Group).filter(Group.user_id == user.id, Group.id.in_(req.group_ids_to_add)).all()
         valid_add_gids = {g.id for g in groups_to_add}
         
+        existing = db.query(GroupMembership).filter(
+            GroupMembership.contact_id.in_(valid_cids),
+            GroupMembership.group_id.in_(valid_add_gids)
+        ).all()
+        existing_set = {(m.contact_id, m.group_id) for m in existing}
+        
+        new_memberships = []
         for cid in valid_cids:
             for gid in valid_add_gids:
-                exists = db.query(GroupMembership).filter_by(contact_id=cid, group_id=gid).first()
-                if not exists:
-                    db.add(GroupMembership(contact_id=cid, group_id=gid))
-                    added_count += 1
-                    
+                if (cid, gid) not in existing_set:
+                    new_memberships.append(GroupMembership(contact_id=cid, group_id=gid))
+                    existing_set.add((cid, gid))
+        
+        if new_memberships:
+            db.bulk_save_objects(new_memberships)
+            added_count = len(new_memberships)
     # Process removals
     if req.group_ids_to_remove:
         groups_to_remove = db.query(Group).filter(Group.user_id == user.id, Group.id.in_(req.group_ids_to_remove)).all()

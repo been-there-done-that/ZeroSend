@@ -32,11 +32,13 @@
     
     // Edit state
     let editingContactId: string | null = null;
+    let editEmail = '';
     let editFirstName = '';
     let editLastName = '';
     
     // Bulk action state
     let isSaving = false;
+    let isDeleting = false;
 
     // Groups management modal
     let showGroupModal = false;
@@ -104,6 +106,7 @@
 
     function startEdit(c: Contact) {
         editingContactId = c.id;
+        editEmail = c.email || '';
         editFirstName = c.first_name || '';
         editLastName = c.last_name || '';
     }
@@ -118,11 +121,11 @@
             const res = await fetch(`/api/v1/contacts/${c.id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ first_name: editFirstName, last_name: editLastName })
+                body: JSON.stringify({ email: editEmail, first_name: editFirstName, last_name: editLastName })
             });
             if (res.ok) {
                 const updated = await res.json();
-                contacts = contacts.map(x => x.id === c.id ? { ...x, first_name: updated.first_name, last_name: updated.last_name } : x);
+                contacts = contacts.map(x => x.id === c.id ? { ...x, email: updated.email, first_name: updated.first_name, last_name: updated.last_name } : x);
                 editingContactId = null;
                 toast.success("Contact updated");
             } else {
@@ -148,25 +151,37 @@
 
     async function executeDelete() {
         showDeleteConfirm = false;
-        const idsToDelete = deleteConfirmData.isBulk 
-            ? Array.from(selectedContactIds) 
-            : [deleteConfirmData.id as string];
-
+        isDeleting = true;
+        
         try {
-            const res = await fetch(`/api/v1/contacts`, {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ contact_ids: idsToDelete })
-            });
+            let res;
+            if (deleteConfirmData.isBulk) {
+                const idsToDelete = Array.from(selectedContactIds);
+                res = await fetch(`/api/v1/contacts`, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contact_ids: idsToDelete })
+                });
+            } else {
+                res = await fetch(`/api/v1/contacts/${deleteConfirmData.id}`, {
+                    method: 'DELETE'
+                });
+            }
 
             if (res.ok) {
-                toast.success(`${idsToDelete.length} contact${idsToDelete.length > 1 ? 's' : ''} deleted`);
+                const msg = deleteConfirmData.isBulk ? `${selectedContactIds.size} contacts deleted` : `Contact deleted`;
+                toast.success(msg);
+                selectedContactIds.clear();
+                selectedContactIds = selectedContactIds;
+                updateSelectAllState();
                 fetchContacts();
             } else {
-                toast.error("Failed to delete contacts");
+                toast.error("Failed to delete");
             }
         } catch (err) {
             toast.error("Error connecting to server");
+        } finally {
+            isDeleting = false;
         }
     }
 
@@ -252,6 +267,14 @@
             hour: '2-digit', minute: '2-digit'
         }).replace(',', '');
     }
+
+    function formatShortDate(dateStr: string) {
+        if (!dateStr) return '—';
+        const d = new Date(dateStr);
+        return d.toLocaleDateString(undefined, { 
+            month: 'short', day: 'numeric', year: 'numeric'
+        });
+    }
 </script>
 
 <svelte:window on:keydown={(e) => {
@@ -290,30 +313,31 @@
             </button>
             <button 
                 on:click={requestBulkDelete}
-                class="px-3 py-1 bg-red-500/10 border border-red-500/20 rounded hover:bg-red-500/20 text-red-600 transition-all font-medium flex items-center gap-1.5"
+                disabled={isDeleting}
+                class="px-3 py-1 bg-red-500/10 border border-red-500/20 rounded hover:bg-red-500/20 text-red-600 transition-all font-medium flex items-center gap-1.5 disabled:opacity-50"
             >
-                <IconTrash size={14} /> Delete
+                <IconTrash size={14} /> {isDeleting ? 'Deleting...' : 'Delete'}
             </button>
         </div>
     {/if}
 
     <!-- Detail Table View -->
     <div class="border border-border-subtle rounded-xl bg-background overflow-hidden min-h-[500px] shadow-sm flex flex-col">
-        <div class="bg-surface px-6 py-3 border-b border-border-subtle flex items-center gap-4">
-            <div class="w-[30%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground flex items-center gap-3">
+        <div class="bg-surface px-6 py-3 border-b border-border-subtle grid items-center gap-4" style="grid-template-columns: {showGroups ? 'minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 100px' : 'minmax(0, 3.5fr) minmax(0, 2.5fr) minmax(0, 1.5fr) minmax(0, 1.5fr) 100px'};">
+            <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground flex items-center gap-3">
                 <input type="checkbox" checked={isAllSelected} on:change={toggleSelectAll} class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500" />
                 Email
             </div>
-            <div class="w-[20%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Name</div>
+            <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Name</div>
             {#if showGroups}
-                <div class="w-[15%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Groups</div>
-                <div class="w-[12%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
-                <div class="w-[12%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
+                <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Groups</div>
+                <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
+                <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
             {:else}
-                <div class="w-[20%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
-                <div class="w-[19%] text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
+                <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Added</div>
+                <div class="text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Edited</div>
             {/if}
-            <div class="flex-1 text-right text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Actions</div>
+            <div class="text-right text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Actions</div>
         </div>
 
         {#if isLoading}
@@ -333,20 +357,24 @@
             <div class="overflow-y-auto flex-1">
                 {#each contacts as contact}
                     {@const isEditing = editingContactId === contact.id}
-                    <div class="px-6 py-3 border-b border-border-subtle/50 hover:bg-hover/30 transition-colors flex items-center gap-4 last:border-b-0">
-                        <div class="w-[30%] flex items-center gap-3">
+                    <div class="px-6 py-3 border-b border-border-subtle/50 hover:bg-hover/30 transition-colors grid items-center gap-4 last:border-b-0" style="grid-template-columns: {showGroups ? 'minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 100px' : 'minmax(0, 3.5fr) minmax(0, 2.5fr) minmax(0, 1.5fr) minmax(0, 1.5fr) 100px'};">
+                        <div class="flex items-center gap-3 min-w-0">
                             <input 
                                 type="checkbox" 
                                 checked={selectedContactIds.has(contact.id)} 
                                 on:change={() => toggleSelect(contact.id)} 
                                 class="rounded border-border-subtle text-indigo-600 focus:ring-indigo-500 shrink-0"
                             />
-                            <div class="font-medium text-[13px] text-foreground truncate" title={contact.email}>{contact.email}</div>
-                        </div>
-                        <div class="w-[20%] flex items-center gap-2">
                             {#if isEditing}
-                                <input type="text" bind:value={editFirstName} placeholder="First" class="w-1/2 px-2 py-1 text-[12px] bg-background border border-border-subtle rounded" />
-                                <input type="text" bind:value={editLastName} placeholder="Last" class="w-1/2 px-2 py-1 text-[12px] bg-background border border-border-subtle rounded" />
+                                <input type="email" bind:value={editEmail} class="w-full px-2 py-1 text-[12px] bg-background border border-border-subtle rounded min-w-0" />
+                            {:else}
+                                <div class="font-medium text-[13px] text-foreground truncate" title={contact.email}>{contact.email}</div>
+                            {/if}
+                        </div>
+                        <div class="flex items-center gap-2 min-w-0">
+                            {#if isEditing}
+                                <input type="text" bind:value={editFirstName} placeholder="First" class="w-1/2 px-2 py-1 text-[12px] bg-background border border-border-subtle rounded min-w-0" />
+                                <input type="text" bind:value={editLastName} placeholder="Last" class="w-1/2 px-2 py-1 text-[12px] bg-background border border-border-subtle rounded min-w-0" />
                             {:else}
                                 <span class="text-[13px] text-muted-foreground truncate" title={`${contact.first_name || ''} ${contact.last_name || ''}`}>
                                     {(contact.first_name || contact.last_name) ? `${contact.first_name || ''} ${contact.last_name || ''}` : '—'}
@@ -355,7 +383,7 @@
                         </div>
                         
                         {#if showGroups}
-                            <div class="w-[15%] flex flex-wrap gap-1">
+                            <div class="flex flex-wrap gap-1 min-w-0">
                                 {#if contact.groups && contact.groups.length > 0}
                                     {#each contact.groups.slice(0, 2) as group}
                                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface border border-border-subtle text-muted-foreground truncate max-w-[80px]" title={group.name}>
@@ -371,30 +399,25 @@
                                     <span class="text-[11px] text-muted-foreground/50">—</span>
                                 {/if}
                             </div>
-                            <div class="w-[12%] text-[11px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
-                            <div class="w-[12%] text-[11px] text-muted-foreground font-mono truncate">{formatDate(contact.updated_at)}</div>
+                            <div class="text-[11px] text-muted-foreground font-mono truncate cursor-help" title={formatDate(contact.created_at)}>{formatShortDate(contact.created_at)}</div>
+                            <div class="text-[11px] text-muted-foreground font-mono truncate cursor-help" title={formatDate(contact.updated_at)}>{formatShortDate(contact.updated_at)}</div>
                         {:else}
-                            <div class="w-[20%] text-[11px] text-muted-foreground font-mono truncate">{formatDate(contact.created_at)}</div>
-                            <div class="w-[19%] text-[11px] text-muted-foreground font-mono truncate">{formatDate(contact.updated_at)}</div>
+                            <div class="text-[11px] text-muted-foreground font-mono truncate cursor-help" title={formatDate(contact.created_at)}>{formatShortDate(contact.created_at)}</div>
+                            <div class="text-[11px] text-muted-foreground font-mono truncate cursor-help" title={formatDate(contact.updated_at)}>{formatShortDate(contact.updated_at)}</div>
                         {/if}
                         
-                        <div class="flex-1 text-right flex justify-end gap-0.5">
+                        <div class="text-right flex justify-end items-center gap-1.5 h-[28px]">
                             {#if isEditing}
-                                <button on:click={() => saveEdit(contact)} disabled={isSaving} class="text-[11px] font-bold text-indigo-500 hover:text-indigo-600 uppercase tracking-widest px-2 py-1">Save</button>
-                                <button on:click={cancelEdit} class="text-[11px] font-bold text-muted-foreground hover:text-foreground uppercase tracking-widest px-2 py-1">Cancel</button>
+                                <button on:click={() => saveEdit(contact)} disabled={isSaving} class="text-[10px] bg-indigo-50 text-indigo-600 font-bold hover:bg-indigo-500 hover:text-white transition-colors uppercase tracking-widest px-2.5 py-1.5 rounded min-w-fit disabled:opacity-50">
+                                    {isSaving ? 'Saving...' : 'Save'}
+                                </button>
+                                <button on:click={cancelEdit} disabled={isSaving} class="text-[10px] font-bold text-muted-foreground hover:bg-hover hover:text-foreground transition-colors uppercase tracking-widest px-2.5 py-1.5 rounded min-w-fit disabled:opacity-50">Cancel</button>
                             {:else}
                                 <button on:click={() => openGroupModal([contact.id])} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Manage Groups">
                                     <IconBlocks size={16} />
                                 </button>
-                                <button on:click={() => startEdit(contact)} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Edit">
+                                <button on:click={() => startEdit(contact)} class="p-1.5 rounded-full hover:bg-hover text-muted-foreground hover:text-indigo-500 transition-colors" title="Edit Contact">
                                     <IconEdit size={16} />
-                                </button>
-                                <button 
-                                    on:click={() => requestDelete(contact.id)}
-                                    class="p-1.5 rounded-full hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-colors" 
-                                    title="Delete"
-                                >
-                                    <IconTrash size={16} />
                                 </button>
                             {/if}
                         </div>
@@ -476,13 +499,11 @@
 </div>
 {/if}
 
-{#if showDeleteConfirm}
 <ConfirmationModal
+    bind:show={showDeleteConfirm}
     title={`Delete Contact${deleteConfirmData.isBulk && selectedContactIds.size > 1 ? 's' : ''}`}
     message={`Are you sure you want to delete ${deleteConfirmData.isBulk ? selectedContactIds.size : 1} contact${(deleteConfirmData.isBulk && selectedContactIds.size > 1) || (!deleteConfirmData.isBulk) ? 's' : ''}? This action cannot be undone.`}
     confirmText="Delete"
-    isDestructive={true}
-    on:confirm={executeDelete}
-    on:cancel={() => showDeleteConfirm = false}
+    critical={true}
+    onConfirm={executeDelete}
 />
-{/if}

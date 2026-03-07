@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session as DBSession, selectinload
+from sqlalchemy.orm import Session as DBSession, joinedload
 from pydantic import BaseModel
 from typing import List, Optional
 from sqlalchemy import or_
@@ -18,10 +18,18 @@ class ContactIds(BaseModel):
 
 @router.get("")
 def get_groups(user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
-    groups = db.query(Group).filter(Group.user_id == user.id).all()
+    from sqlalchemy import func
+    groups_with_counts = db.query(
+        Group,
+        func.count(GroupMembership.contact_id).label("contact_count")
+    ).outerjoin(
+        GroupMembership, Group.id == GroupMembership.group_id
+    ).filter(
+        Group.user_id == user.id
+    ).group_by(Group.id).all()
+    
     result = []
-    for g in groups:
-        count = db.query(GroupMembership).filter(GroupMembership.group_id == g.id).count()
+    for g, count in groups_with_counts:
         result.append({
             "id": g.id,
             "name": g.name,
@@ -50,16 +58,23 @@ def add_contacts_to_group(group_id: str, req: ContactIds, user: User = Depends(g
     contacts = db.query(Contact).filter(Contact.user_id == user.id, Contact.id.in_(req.contact_ids)).all()
     valid_ids = {c.id for c in contacts}
     
-    added = 0
+    existing = db.query(GroupMembership).filter(
+        GroupMembership.contact_id.in_(valid_ids),
+        GroupMembership.group_id == group.id
+    ).all()
+    existing_cids = {m.contact_id for m in existing}
+    
+    new_memberships = []
     for cid in req.contact_ids:
-        if cid in valid_ids:
-            exists = db.query(GroupMembership).filter_by(contact_id=cid, group_id=group.id).first()
-            if not exists:
-                db.add(GroupMembership(contact_id=cid, group_id=group.id))
-                added += 1
+        if cid in valid_ids and cid not in existing_cids:
+            new_memberships.append(GroupMembership(contact_id=cid, group_id=group.id))
+            existing_cids.add(cid)
+            
+    if new_memberships:
+        db.bulk_save_objects(new_memberships)
                 
     db.commit()
-    return {"status": "ok", "added": added}
+    return {"status": "ok", "added": len(new_memberships)}
 
 @router.get("/{group_id}/contacts")
 def get_group_contacts(group_id: str, search: Optional[str] = None, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
@@ -67,7 +82,7 @@ def get_group_contacts(group_id: str, search: Optional[str] = None, user: User =
     if not group:
         raise HTTPException(status_code=404, detail="Group not found")
         
-    query = db.query(Contact).options(selectinload(Contact.groups)).join(GroupMembership).filter(
+    query = db.query(Contact).options(joinedload(Contact.groups)).join(GroupMembership).filter(
         Contact.user_id == user.id,
         GroupMembership.group_id == group.id
     )
