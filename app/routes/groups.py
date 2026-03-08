@@ -53,7 +53,7 @@ def create_group(req: GroupCreate, user: User = Depends(get_current_user), db: D
 def add_contacts_to_group(group_id: str, req: ContactIds, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     group = db.query(Group).filter(Group.user_id == user.id, Group.id == group_id).first()
     if not group:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise HTTPException(status_code=400, detail="Group not found")
         
     contacts = db.query(Contact).filter(Contact.user_id == user.id, Contact.id.in_(req.contact_ids)).all()
     valid_ids = {c.id for c in contacts}
@@ -79,7 +79,7 @@ def add_contacts_to_group(group_id: str, req: ContactIds, user: User = Depends(g
 def get_group_contacts(group_id: str, search: Optional[str] = None, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     group = db.query(Group).filter(Group.user_id == user.id, Group.id == group_id).first()
     if not group:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise HTTPException(status_code=400, detail="Group not found")
         
     query = db.query(Contact).options(joinedload(Contact.groups)).join(GroupMembership).filter(
         Contact.user_id == user.id,

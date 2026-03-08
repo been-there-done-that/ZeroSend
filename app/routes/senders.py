@@ -61,7 +61,7 @@ def create_sender(req: SenderCreate, user: User = Depends(get_current_user), db:
 def delete_sender(sender_id: str, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     sender = db.query(Sender).filter(Sender.user_id == user.id, Sender.id == sender_id).first()
     if not sender:
-        raise HTTPException(status_code=404, detail="Sender not found")
+        raise HTTPException(status_code=400, detail="Sender not found")
     
     db.delete(sender)
     return {"status": "ok"}

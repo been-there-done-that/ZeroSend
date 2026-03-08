@@ -32,7 +32,7 @@ def get_domains(user: User = Depends(get_current_user), db: DBSession = Depends(
 def get_domain(domain_id: str, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     domain = db.query(Domain).filter(Domain.user_id == user.id, Domain.id == domain_id).first()
     if not domain:
-        raise HTTPException(status_code=404, detail="Domain not found")
+        raise HTTPException(status_code=400, detail="Domain not found")
     return domain
 
 @router.post("", response_model=DomainResponse)
@@ -81,18 +81,20 @@ def create_domain(req: DomainCreate, user: User = Depends(get_current_user), db:
 def get_dns_records(domain_id: str, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     domain = db.query(Domain).filter(Domain.user_id == user.id, Domain.id == domain_id).first()
     if not domain:
-        raise HTTPException(status_code=404, detail="Domain not found")
+        raise HTTPException(status_code=400, detail="Domain not found")
     
     records = []
     
     # 1. DKIM Records
     tokens = domain.dkim_tokens or []
+    dkim_suffix = "dkim.amazonses.com" if domain.region == "us-east-1" else f"dkim.{domain.region}.amazonses.com"
+    
     for token in tokens:
         records.append({
             "status": "VERIFIED" if domain.status == "verified" else "PENDING",
             "type": "CNAME",
             "name": f"{token}._domainkey.{domain.name}",
-            "content": f"{token}.dkim.amazonses.com",
+            "content": f"{token}.{dkim_suffix}",
             "ttl": "auto",
             "priority": "-"
         })
@@ -133,11 +135,12 @@ def get_dns_records(domain_id: str, user: User = Depends(get_current_user), db: 
 def verify_domain(domain_id: str, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     domain = db.query(Domain).filter(Domain.user_id == user.id, Domain.id == domain_id).first()
     if not domain:
-        raise HTTPException(status_code=404, detail="Domain not found")
+        raise HTTPException(status_code=400, detail="Domain not found")
     
     ses = get_ses_client(domain.region)
     try:
         response = ses.get_email_identity(EmailIdentity=domain.name)
+        print(response)
         status = response.get('VerificationStatus')
         
         if status == 'SUCCESS':
@@ -156,7 +159,7 @@ def verify_domain(domain_id: str, user: User = Depends(get_current_user), db: DB
 def delete_domain(domain_id: str, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     domain = db.query(Domain).filter(Domain.user_id == user.id, Domain.id == domain_id).first()
     if not domain:
-        raise HTTPException(status_code=404, detail="Domain not found")
+        raise HTTPException(status_code=400, detail="Domain not found")
     
     ses = get_ses_client(domain.region)
     try:

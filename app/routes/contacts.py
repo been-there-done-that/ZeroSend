@@ -97,7 +97,7 @@ def create_contact(req: ContactCreate, user: User = Depends(get_current_user), d
 def update_contact(contact_id: str, req: ContactUpdate, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     contact = db.query(Contact).filter(Contact.user_id == user.id, Contact.id == contact_id).first()
     if not contact:
-        raise HTTPException(status_code=404, detail="Contact not found")
+        raise HTTPException(status_code=400, detail="Contact not found")
         
     if req.email is not None: contact.email = req.email
     if req.first_name is not None: contact.first_name = req.first_name
@@ -111,7 +111,7 @@ def update_contact(contact_id: str, req: ContactUpdate, user: User = Depends(get
 def delete_contact(contact_id: str, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
     contact = db.query(Contact).filter(Contact.user_id == user.id, Contact.id == contact_id).first()
     if not contact:
-        raise HTTPException(status_code=404, detail="Contact not found")
+        raise HTTPException(status_code=400, detail="Contact not found")
         
     # Manual cascade: delete memberships first
     db.query(GroupMembership).filter(GroupMembership.contact_id == contact_id).delete(synchronize_session=False)
