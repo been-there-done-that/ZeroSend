@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session as DBSession
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
+import uuid
 from typing import List, Optional, Any
 from datetime import datetime
+import dns.resolver
 
 from app.database import get_db
 from app.models import User, Domain
@@ -85,46 +87,93 @@ def get_dns_records(domain_id: str, user: User = Depends(get_current_user), db: 
     
     records = []
     
+    # Configure DNS resolver with a short timeout to prevent hanging UI
+    resolver = dns.resolver.Resolver()
+    resolver.timeout = 2
+    resolver.lifetime = 2
+    
+    def check_dns(name: str, record_type: str, expected_content: str) -> str:
+        try:
+            answers = resolver.resolve(name, record_type)
+            # Loop through answers to check if expected_content is found
+            for rdata in answers:
+                rdata_str = rdata.to_text().strip('"')
+                
+                # CNAME check
+                if record_type == "CNAME" and rdata_str.rstrip('.') == expected_content.rstrip('.'):
+                    return "VERIFIED"
+                
+                # MX check
+                if record_type == "MX":
+                    # MX text looks like "10 feedback-smtp.us-east-1.amazonses.com."
+                    if expected_content.rstrip('.') in rdata_str.rstrip('.'):
+                        return "VERIFIED"
+                
+                # TXT check
+                if record_type == "TXT":
+                    if expected_content in rdata_str:
+                        return "VERIFIED"
+                        
+            return "PENDING"
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.resolver.Timeout, dns.exception.Timeout, Exception):
+            return "PENDING"
+            
     # 1. DKIM Records
     tokens = domain.dkim_tokens or []
-    dkim_suffix = "dkim.amazonses.com" if domain.region == "us-east-1" else f"dkim.{domain.region}.amazonses.com"
+    dkim_suffix = f"dkim.{domain.region}.amazonses.com"
     
     for token in tokens:
+        cname_name = f"{token}._domainkey.{domain.name}"
+        cname_content = f"{token}.{dkim_suffix}"
+        cname_status = check_dns(cname_name, "CNAME", cname_content)
+        
         records.append({
-            "status": "VERIFIED" if domain.status == "verified" else "PENDING",
+            "status": cname_status,
             "type": "CNAME",
-            "name": f"{token}._domainkey.{domain.name}",
-            "content": f"{token}.{dkim_suffix}",
+            "name": cname_name,
+            "content": cname_content,
             "ttl": "auto",
             "priority": "-"
         })
         
     # 2. Custom Mail FROM - MX
+    mx_name = f"us.{domain.name}"
+    mx_content = f"feedback-smtp.{domain.region}.amazonses.com"
+    mx_status = check_dns(mx_name, "MX", mx_content)
+    
     records.append({
-        "status": "VERIFIED" if domain.status == "verified" else "PENDING",
+        "status": mx_status,
         "type": "MX",
-        "name": f"us.{domain.name}",
-        "content": f"feedback-smtp.{domain.region}.amazonses.com",
+        "name": mx_name,
+        "content": mx_content,
         "ttl": "auto",
         "priority": "10"
     })
     
     # 3. Custom Mail FROM - SPF
+    spf_name = f"us.{domain.name}"
+    spf_content = "v=spf1 include:amazonses.com ~all"
+    spf_status = check_dns(spf_name, "TXT", spf_content)
+    
     records.append({
-        "status": "VERIFIED" if domain.status == "verified" else "PENDING",
+        "status": spf_status,
         "type": "TXT",
-        "name": f"us.{domain.name}",
-        "content": '"v=spf1 include:amazonses.com ~all"',
+        "name": spf_name,
+        "content": f'"{spf_content}"',
         "ttl": "auto",
         "priority": "-"
     })
     
     # 4. DMARC
+    dmarc_name = f"_dmarc.{domain.name}"
+    dmarc_content = "v=DMARC1; p=none;"
+    dmarc_status = check_dns(dmarc_name, "TXT", dmarc_content)
+    
     records.append({
-        "status": "VERIFIED" if domain.status == "verified" else "PENDING",
+        "status": dmarc_status,
         "type": "TXT",
-        "name": f"_dmarc.{domain.name}",
-        "content": '"v=DMARC1; p=none;"',
+        "name": dmarc_name,
+        "content": f'"{dmarc_content}"',
         "ttl": "auto",
         "priority": "-"
     })
@@ -141,7 +190,10 @@ def verify_domain(domain_id: str, user: User = Depends(get_current_user), db: DB
     try:
         response = ses.get_email_identity(EmailIdentity=domain.name)
         print(response)
-        status = response.get('VerificationStatus')
+        
+        # In SES v2, verification status is primarily tracked under DkimAttributes for domain identities
+        dkim_attributes = response.get('DkimAttributes', {})
+        status = dkim_attributes.get('Status')
         
         if status == 'SUCCESS':
             domain.status = "verified"
