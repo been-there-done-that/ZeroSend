@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { IconChevronLeft, IconTrash, IconRefresh, IconCopy, IconCheck, IconAlertTriangle, IconClock } from '@tabler/icons-svelte';
+    import { IconChevronLeft, IconTrash, IconRefresh, IconCopy, IconCheck, IconAlertTriangle, IconClock, IconDownload } from '@tabler/icons-svelte';
     import { toast } from 'svelte-sonner';
     import { fly, fade } from 'svelte/transition';
     import { goto } from '$app/navigation';
@@ -11,6 +11,7 @@
 
     let isVerifying = $state(false);
     let showDeleteConfirm = $state(false);
+    let copiedState = $state<Record<string, boolean>>({});
 
     const domainId = page.params.id;
 
@@ -46,8 +47,12 @@
         }
     }
 
-    function copyToClipboard(text: string) {
+    function copyToClipboard(key: string, text: string) {
         navigator.clipboard.writeText(text);
+        copiedState[key] = true;
+        setTimeout(() => {
+            copiedState[key] = false;
+        }, 2000);
         toast.success('Copied to clipboard');
     }
 
@@ -58,9 +63,33 @@
             default: return 'text-muted-foreground';
         }
     }
+
+    function downloadCsv() {
+        if (!dnsQuery.data) return;
+        const headers = ['Status', 'Type', 'TTL', 'Priority', 'Name', 'Content'];
+        const csvContent = [
+            headers.join(','),
+            ...dnsQuery.data.map((record: DNSRecord) => {
+                // Escape inner double quotes by doubling them, then wrap the whole string in quotes
+                const safeName = `"${record.name.replace(/"/g, '""')}"`;
+                const safeContent = `"${record.content.replace(/"/g, '""')}"`;
+                return [record.status, record.type, record.ttl, record.priority, safeName, safeContent].join(',');
+            })
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', `${domain?.name}_dns_records.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
 </script>
 
-<div class="max-w-5xl mx-auto space-y-8">
+<div class="max-w-[1400px] mx-auto w-full space-y-8">
     {#if domainQuery.loading}
         <div class="flex items-start justify-between">
             <div class="space-y-4 w-full max-w-md">
@@ -76,39 +105,64 @@
             <button onclick={() => goto('/d/domains')} class="mt-4 text-muted-foreground hover:text-foreground text-sm">← Back to Domains</button>
         </div>
     {:else if domain}
-        <div class="flex items-start justify-between">
-            <div class="space-y-2">
-                <button 
-                    onclick={() => goto('/d/domains')}
-                    class="flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground transition-colors mb-4"
-                >
-                    <IconChevronLeft size={14} />
-                    Domains
-                </button>
-                <div class="flex items-center gap-3">
-                    <h1 class="text-2xl font-bold tracking-tight">{domain.name}</h1>
-                    {#if domain.status === 'verified'}
-                        <div class="flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-500/10 text-emerald-600 text-[10px] font-black tracking-wider uppercase">
-                            <div class="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
-                            Verified
-                        </div>
-                    {:else}
-                        <div class="flex items-center gap-1.5 px-2 py-1 rounded-md bg-red-500/10 text-red-600 text-[10px] font-black tracking-wider uppercase">
-                            <div class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></div>
-                            Unverified
-                        </div>
-                    {/if}
-                </div>
-                <p class="text-[13px] text-muted-foreground">
-                    Region: <span class="text-foreground font-medium">{domain.region}</span> • Created on: <span class="text-foreground font-medium">{new Date(domain.created_at).toLocaleDateString()}</span>
-                </p>
-            </div>
+        <div class="space-y-6">
             <button 
-                onclick={() => showDeleteConfirm = true}
-                class="p-2 text-muted-foreground hover:text-red-500 hover:bg-red-500/10 rounded-md transition-colors"
+                onclick={() => goto('/d/domains')}
+                class="flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground transition-colors"
             >
-                <IconTrash size={20} />
+                <IconChevronLeft size={14} />
+                Domains
             </button>
+            <div class="flex items-center justify-between">
+                <div class="space-y-2">
+                    <div class="flex items-center gap-3">
+                        <h1 class="text-2xl font-bold tracking-tight">{domain.name}</h1>
+                        {#if domain.status === 'verified'}
+                            <div class="flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-500/10 text-emerald-600 text-[10px] font-black tracking-wider uppercase">
+                                <div class="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
+                                Verified
+                            </div>
+                        {:else}
+                            <div class="flex items-center gap-1.5 px-2 py-1 rounded-md bg-red-500/10 text-red-600 text-[10px] font-black tracking-wider uppercase">
+                                <div class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></div>
+                                Unverified
+                            </div>
+                        {/if}
+                    </div>
+                    <p class="text-[13px] text-muted-foreground">
+                        Region: <span class="text-foreground font-medium">{domain.region}</span> • Created on: <span class="text-foreground font-medium">{new Date(domain.created_at).toLocaleDateString()}</span>
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2">
+                    {#if dnsQuery.data && dnsQuery.data.length > 0}
+                        <button 
+                            onclick={downloadCsv}
+                            class="inline-flex items-center gap-2 text-muted-foreground bg-transparent px-3 py-1.5 rounded-md text-[12px] font-bold tracking-tight hover:bg-muted/10 hover:text-foreground transition-colors"
+                        >
+                            <IconDownload size={14} />
+                            DOWNLOAD CSV
+                        </button>
+                    {/if}
+                    <button 
+                        onclick={handleVerify}
+                        disabled={isVerifying}
+                        class="inline-flex items-center gap-2 bg-surface border border-border-subtle px-3 py-1.5 rounded-md text-[12px] font-bold tracking-tight hover:bg-muted/50 transition-colors disabled:opacity-50"
+                    >
+                        <IconRefresh size={14} class={isVerifying ? 'animate-spin' : ''} />
+                        REFRESH
+                    </button>
+                </div>
+                <button 
+                    onclick={() => showDeleteConfirm = true}
+                    disabled={isVerifying}
+                    class="text-red-500 inline-flex items-center gap-2 bg-surface border border-border-subtle px-3 py-1.5 rounded-md text-[12px] font-bold tracking-tight hover:bg-muted/50 transition-colors disabled:opacity-50"
+                >
+                    <IconTrash size={14} />
+                    DELETE
+                </button>
+                </div>
+            </div>
         </div>
 
         {#if domain.status !== 'verified'}
@@ -130,26 +184,19 @@
                 <h2 class="text-sm font-bold tracking-tight">DNS Records (DKIM, SPF, and DMARC)</h2>
                 <p class="text-[12px] text-muted-foreground mt-0.5">Enable email signing and specify authorized senders. If you need help, read <button type="button" class="text-indigo-500 hover:underline">documentation</button>.</p>
             </div>
-            <button 
-                onclick={handleVerify}
-                disabled={isVerifying}
-                class="inline-flex items-center gap-2 bg-surface border border-border-subtle px-3 py-1.5 rounded-md text-[12px] font-bold tracking-tight hover:bg-muted/50 transition-colors disabled:opacity-50"
-            >
-                <IconRefresh size={14} class={isVerifying ? 'animate-spin' : ''} />
-                REFRESH
-            </button>
+
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full min-w-[800px] table-fixed text-left border-collapse">
                 <thead>
-                    <tr class="bg-muted/10">
-                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Status</th>
-                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Type</th>
-                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Name</th>
-                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Content</th>
-                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">TTL</th>
-                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Priority</th>
+                    <tr class="bg-muted/10 align-middle">
+                        <th class="w-32 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground align-middle">Status</th>
+                        <th class="w-24 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground align-middle">Type</th>
+                        <th class="w-24 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground align-middle">TTL</th>
+                        <th class="w-24 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground align-middle">Priority</th>
+                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground align-middle">Name</th>
+                        <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground align-middle">Content</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border-subtle">
@@ -163,16 +210,16 @@
                                     <div class="h-3 w-8 bg-muted rounded-full"></div>
                                 </td>
                                 <td class="px-6 py-4">
-                                    <div class="h-3 w-32 bg-muted rounded-full"></div>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="h-3 w-48 bg-muted rounded-full"></div>
-                                </td>
-                                <td class="px-6 py-4">
                                     <div class="h-3 w-12 bg-muted rounded-full"></div>
                                 </td>
                                 <td class="px-6 py-4">
                                     <div class="h-3 w-8 bg-muted rounded-full"></div>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div class="h-3 w-32 bg-muted rounded-full"></div>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div class="h-3 w-48 bg-muted rounded-full"></div>
                                 </td>
                             </tr>
                         {/each}
@@ -189,26 +236,34 @@
                                     <span class="text-[12px] font-bold text-foreground">{record.type}</span>
                                 </td>
                                 <td class="px-6 py-4">
-                                    <div class="flex items-center gap-2 group/copy">
-                                        <span class="text-[12px] font-mono text-foreground truncate max-w-[200px]">{record.name}</span>
-                                        <button onclick={() => copyToClipboard(record.name)} class="text-muted-foreground hover:text-indigo-500 opacity-0 group-hover/copy:opacity-100 transition-all">
-                                            <IconCopy size={14} />
-                                        </button>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-2 group/copy">
-                                        <span class="text-[12px] font-mono text-foreground truncate max-w-[300px]">{record.content}</span>
-                                        <button onclick={() => copyToClipboard(record.content)} class="text-muted-foreground hover:text-indigo-500 opacity-0 group-hover/copy:opacity-100 transition-all">
-                                            <IconCopy size={14} />
-                                        </button>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4">
                                     <span class="text-[12px] text-muted-foreground font-mono">{record.ttl}</span>
                                 </td>
                                 <td class="px-6 py-4">
                                     <span class="text-[12px] text-muted-foreground font-mono">{record.priority}</span>
+                                </td>
+                                <td class="px-6 py-4 min-w-0">
+                                    <div class="flex items-center justify-between gap-4 w-full">
+                                        <span class="text-[12px] font-mono text-foreground truncate min-w-0">{record.name}</span>
+                                        <button onclick={() => copyToClipboard('name-' + record.name, record.name)} class="text-muted-foreground hover:text-indigo-500 transition-all shrink-0">
+                                            {#if copiedState['name-' + record.name]}
+                                                <IconCheck size={14} class="text-emerald-500" />
+                                            {:else}
+                                                <IconCopy size={14} />
+                                            {/if}
+                                        </button>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 min-w-0">
+                                    <div class="flex items-center justify-between gap-4 w-full">
+                                        <span class="text-[12px] font-mono text-foreground truncate min-w-0">{record.content}</span>
+                                        <button onclick={() => copyToClipboard('content-' + record.content, record.content)} class="text-muted-foreground hover:text-indigo-500 transition-all shrink-0">
+                                            {#if copiedState['content-' + record.content]}
+                                                <IconCheck size={14} class="text-emerald-500" />
+                                            {:else}
+                                                <IconCopy size={14} />
+                                            {/if}
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         {/each}
