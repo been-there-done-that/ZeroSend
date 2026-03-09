@@ -14,3 +14,5 @@ node_modules/*
 *.db
 .vscode/
 *.sqlite3
+.turbo
+.svelte-kit

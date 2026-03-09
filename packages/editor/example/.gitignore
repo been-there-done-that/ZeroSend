@@ -1,0 +1,18 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+*/node_modules/*
+node_modules/*
+.env
+*.db
+.vscode/
+*.sqlite3
+.turbo
+.svelte-kit

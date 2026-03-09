@@ -1,0 +1,22 @@
+/* ZeroSend Editor Styles */
+.zerosend-editor .ProseMirror {
+  min-height: 200px;
+  outline: none;
+}
+
+.zerosend-editor .ProseMirror p.is-editor-empty:first-child::before {
+  color: #adb5bd;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.zerosend-editor .ProseMirror:focus {
+  outline: none;
+}
+
+/* Drop cursor */
+.zerosend-editor .ProseMirror-dropcursor {
+  border-left: 3px solid #555;
+}
