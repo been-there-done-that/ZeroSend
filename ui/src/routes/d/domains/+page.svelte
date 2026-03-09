@@ -38,7 +38,7 @@
     }
 </script>
 
-<div class="max-w-5xl mx-auto space-y-8">
+
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight">Domains</h1>
@@ -118,7 +118,6 @@
             {/each}
         </div>
     {/if}
-</div>
 
 <!-- Add Domain Modal -->
 {#if showAddModal}

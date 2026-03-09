@@ -226,7 +226,7 @@
     }
 </script>
 
-<div class="max-w-3xl mx-auto px-4 sm:px-6 py-12">
+<div class="py-12">
     <!-- Header -->
     <div class="mb-8 flex items-end justify-between">
         <div>

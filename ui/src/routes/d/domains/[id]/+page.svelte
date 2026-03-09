@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { IconChevronLeft, IconTrash, IconRefresh, IconCopy, IconCheck, IconAlertTriangle, IconClock, IconDownload } from '@tabler/icons-svelte';
+    import { IconChevronLeft, IconTrash, IconRefresh, IconCopy, IconCheck, IconAlertTriangle, IconClock, IconDownload, IconInfoCircle } from '@tabler/icons-svelte';
     import { toast } from 'svelte-sonner';
     import { fly, fade } from 'svelte/transition';
     import { goto } from '$app/navigation';
@@ -25,13 +25,17 @@
         if (!domain) return;
         isVerifying = true;
         const result = await api.domains.verify(domain.id);
+        
+        // Force refetch both overall domain metadata and per-record DNS checks from backend
+        domainQuery.refetch();
+        dnsQuery.refetch();
+        
         if (result.error) {
             toast.error('Verification failed');
         } else if (result.data?.status === 'verified') {
             toast.success('Domain verified successfully!');
-            domainQuery.refetch();
         } else {
-            toast.error('DNS records not yet propagated. Please try again later.');
+            toast.error('DNS records not completely matched. Check the table below for status.');
         }
         isVerifying = false;
     }
@@ -89,7 +93,7 @@
     }
 </script>
 
-<div class="max-w-[1400px] mx-auto w-full space-y-8">
+
     {#if domainQuery.loading}
         <div class="flex items-start justify-between">
             <div class="space-y-4 w-full max-w-md">
@@ -108,7 +112,7 @@
         <div class="space-y-6">
             <button 
                 onclick={() => goto('/d/domains')}
-                class="flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground transition-colors"
+                class="flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
                 <IconChevronLeft size={14} />
                 Domains
@@ -233,7 +237,22 @@
                                     </div>
                                 </td>
                                 <td class="px-6 py-4">
-                                    <span class="text-[12px] font-bold text-foreground">{record.type}</span>
+                                    <div class="group/tooltip relative w-fit flex items-center gap-1.5">
+                                        <span class="text-[12px] font-bold text-foreground">{record.type}</span>
+                                        <IconInfoCircle size={14} class="text-muted-foreground hover:text-foreground cursor-help transition-colors" />
+                                        <div class="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 opacity-0 group-hover/tooltip:opacity-100 transition-opacity bg-surface border border-border-subtle text-foreground text-[11px] p-2.5 rounded-lg shadow-xl z-10 normal-case font-normal leading-relaxed">
+                                            {#if record.type === 'CNAME'}
+                                                <strong class="font-semibold block mb-0.5 text-[12px]">DKIM Authentication</strong>
+                                                Cryptographically signs your emails to prove they originated from your domain and haven't been tampered with.
+                                            {:else if record.name.startsWith('us.') || record.name.startsWith('mail.')}
+                                                <strong class="font-semibold block mb-0.5 text-[12px]">SPF Authorization</strong>
+                                                Publicly lists the servers authorized to send emails on your behalf, significantly reducing spam placement.
+                                            {:else}
+                                                <strong class="font-semibold block mb-0.5 text-[12px]">DMARC Policy</strong>
+                                                Instructs receiving mail servers on how to handle emails that fail authentication, protecting your overall domain reputation from spoofing.
+                                            {/if}
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="px-6 py-4">
                                     <span class="text-[12px] text-muted-foreground font-mono">{record.ttl}</span>
@@ -277,7 +296,6 @@
         <IconClock size={14} />
         DNS propagation can take anywhere from a few minutes to a few hours, depending on your provider.
     </div>
-</div>
 
 <ConfirmationModal
     bind:show={showDeleteConfirm}

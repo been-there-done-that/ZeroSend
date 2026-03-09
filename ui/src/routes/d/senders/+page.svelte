@@ -70,7 +70,7 @@
     }
 </script>
 
-<div class="max-w-5xl mx-auto space-y-8">
+
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight">Senders</h1>
@@ -153,8 +153,6 @@
             </tbody>
         </table>
     </div>
-</div>
-
 <!-- Add Sender Modal -->
 {#if showAddModal}
     <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">

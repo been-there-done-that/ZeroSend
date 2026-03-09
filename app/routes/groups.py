@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session as DBSession, joinedload
+from sqlalchemy.orm import Session as DBSession, selectinload
 from pydantic import BaseModel
 from typing import List, Optional
 from sqlalchemy import or_
@@ -81,7 +81,7 @@ def get_group_contacts(group_id: str, search: Optional[str] = None, user: User =
     if not group:
         raise HTTPException(status_code=400, detail="Group not found")
         
-    query = db.query(Contact).options(joinedload(Contact.groups)).join(GroupMembership).filter(
+    query = db.query(Contact).options(selectinload(Contact.groups)).join(GroupMembership).filter(
         Contact.user_id == user.id,
         GroupMembership.group_id == group.id
     )

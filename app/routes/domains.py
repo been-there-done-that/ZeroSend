@@ -39,19 +39,23 @@ def get_domain(domain_id: str, user: User = Depends(get_current_user), db: DBSes
 
 @router.post("", response_model=DomainResponse)
 def create_domain(req: DomainCreate, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
-    if db.query(Domain).filter(Domain.user_id == user.id, Domain.name == req.name).first():
-        raise HTTPException(status_code=409, detail="Domain already exists")
-    
-    # Instantiate client specific to the default configured region
-    target_region = settings.AWS_REGION
-    ses = get_ses_client(target_region)
-    
     try:
+        # Global DB Check
+        existing_domain = db.query(Domain).filter(Domain.name == req.name).first()
+        print(existing_domain)
+        assert not (existing_domain and existing_domain.user_id == user.id), "You have already added this domain."
+        assert not existing_domain, "This domain is already registered by another user. If you are the rightful owner, please contact support."
+        
+        # Instantiate client specific to the default configured region
+        target_region = settings.AWS_REGION
+        ses = get_ses_client(target_region)
+        
         # 1. Create Identity
         response = ses.create_email_identity(
             EmailIdentity=req.name
         )
         
+        print(response)
         # 2. Extract DKIM tokens
         dkim_attributes = response.get('DkimAttributes', {})
         tokens = dkim_attributes.get('Tokens', [])
@@ -63,7 +67,11 @@ def create_domain(req: DomainCreate, user: User = Depends(get_current_user), db:
             MailFromDomain=mail_from_domain,
             BehaviorOnMxFailure='USE_DEFAULT_VALUE'
         )
-        
+
+    except AssertionError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ses.exceptions.AlreadyExistsException:
+        raise HTTPException(status_code=400, detail="This domain is already registered in our infrastructure. Please contact support.")
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to provision AWS SES identity: {str(e)}")
 

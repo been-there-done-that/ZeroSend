@@ -72,7 +72,7 @@
     if (!target.closest('.dropdown-trigger')) closeDropdowns();
 }} />
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6">
+<div>
     <div class="mb-8 flex items-end justify-between">
         <div>
             <h1 class="text-[22px] font-semibold text-foreground tracking-tight">Audience</h1>
@@ -224,9 +224,14 @@
                         </div>
                     {/each}
                     {#if groups.length === 0}
-                        <div class="ml-4 py-6 text-left text-muted-foreground flex items-center gap-3 opacity-60">
-                            <div class="absolute -left-4 top-1/2 -mt-px w-4 h-px bg-border-subtle"></div>
-                            <span class="text-[13px] italic">No nested groups created yet.</span>
+                        <div class="relative flex flex-col mb-1 mt-2">
+                            <!-- L-shaped connection for empty state branching off trunk -->
+                            <div class="absolute -left-[7px] top-[-16px] w-[11px] h-[38px] border-l border-b border-border-subtle rounded-bl-[6px] z-0"></div>
+                            
+                            <div class="relative z-10 px-3 py-2 flex items-center gap-3 opacity-60">
+                                <IconFolder size={16} stroke={1.5} class="text-muted-foreground" />
+                                <span class="text-[13px] italic text-muted-foreground">No nested groups created yet.</span>
+                            </div>
                         </div>
                     {/if}
                 {/if}

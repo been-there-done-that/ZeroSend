@@ -242,10 +242,10 @@
   </aside>
 
   <!-- Main Content -->
-  <main class="flex-1 overflow-y-auto px-10 py-8 bg-background relative">
-    <div class="max-w-[1200px] mx-auto grid">
+  <main class="flex-1 overflow-y-auto py-10 bg-background relative">
+    <div class="max-w-[1400px] w-full mx-auto px-12 lg:px-20 xl:px-24 grid gap-y-8">
       {#key page.url.pathname}
-        <div class="col-start-1 row-start-1" in:fly={{ y: 20, duration: 300, delay: 150, easing: cubicOut }} out:fade={{ duration: 150 }}>
+        <div class="col-start-1 row-start-1 w-full space-y-8" in:fly={{ y: 20, duration: 300, delay: 150, easing: cubicOut }} out:fade={{ duration: 150 }}>
           {@render children()}
         </div>
       {/key}

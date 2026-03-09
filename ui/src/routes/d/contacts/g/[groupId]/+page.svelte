@@ -16,7 +16,7 @@
     let apiUrl = $derived(`/api/v1/groups/${groupId}/contacts`);
 </script>
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6">
+<div>
     <div class="mb-8 flex flex-col items-start justify-between">
         <button 
             onclick={() => goto('/d/contacts')}

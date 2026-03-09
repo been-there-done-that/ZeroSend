@@ -6,7 +6,7 @@ from typing import Optional, Dict, Any, List
 from app.database import get_db
 from app.models import User, Contact, Group, GroupMembership
 from app.auth import get_current_user
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import selectinload
 from sqlalchemy import or_
 
 router = APIRouter()
@@ -35,7 +35,7 @@ class BulkGroupAssignReq(BaseModel):
 
 @router.get("")
 def get_contacts(skip: int = 0, limit: int = 50, search: Optional[str] = None, user: User = Depends(get_current_user), db: DBSession = Depends(get_db)):
-    query = db.query(Contact).options(joinedload(Contact.groups)).filter(Contact.user_id == user.id)
+    query = db.query(Contact).options(selectinload(Contact.groups)).filter(Contact.user_id == user.id)
     
     if search:
         search_term = f"%{search}%"
