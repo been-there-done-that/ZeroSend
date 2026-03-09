@@ -173,14 +173,26 @@ def bulk_save_contacts(req: BulkImportRequest, user: User = Depends(get_current_
         
     db.flush()
     
-    if req.group_ids:
+    if req.group_ids and saved_contacts:
+        saved_contact_ids = [c.id for c in saved_contacts if c.id] # c.id is newly generated or existing
+        existing_memberships = db.query(GroupMembership).filter(
+            GroupMembership.contact_id.in_(saved_contact_ids),
+            GroupMembership.group_id.in_(req.group_ids)
+        ).all()
+        
+        # Build set of (contact_id, group_id)
+        existing_set = {(m.contact_id, m.group_id) for m in existing_memberships}
+        
+        new_memberships = []
         for group_id in req.group_ids:
             for contact in saved_contacts:
-                exists = db.query(GroupMembership).filter_by(contact_id=contact.id, group_id=group_id).first()
-                if not exists:
-                    db.add(GroupMembership(contact_id=contact.id, group_id=group_id))
+                if contact.id and (contact.id, group_id) not in existing_set:
+                    new_memberships.append(GroupMembership(contact_id=contact.id, group_id=group_id))
+                    existing_set.add((contact.id, group_id))
                     
-    db.commit()
+        if new_memberships:
+            db.bulk_save_objects(new_memberships)
+                    
     return {
         "status": "ok",
         "added": added,

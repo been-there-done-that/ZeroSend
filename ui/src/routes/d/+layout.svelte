@@ -13,6 +13,7 @@
   } from '@tabler/icons-svelte';
   import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
   import { authState } from '$lib/stores/auth.svelte';
+  import { api } from '$lib/api.svelte';
   
   let { children } = $props();
 
@@ -21,7 +22,7 @@
   let sidebarAvatarFailed = $state(false);
 
   // Derive initials from name or email
-  let userInitials = $derived(() => {
+  let userInitials = $derived.by(() => {
     if (currentUser?.name) {
       return currentUser.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
     }
@@ -31,7 +32,7 @@
     return '?';
   });
 
-  let userDisplayName = $derived(() => {
+  let userDisplayName = $derived.by(() => {
     return currentUser?.name || currentUser?.email?.split('@')[0] || 'User';
   });
 
@@ -41,17 +42,13 @@
   });
 
   onMount(async () => {
-    try {
-      const res = await fetch('/api/auth/me');
-      if (!res.ok) {
-        goto('/login');
-        return;
-      }
-      currentUser = await res.json();
-      authState.user = currentUser;
-    } catch (e) {
+    const result = await api.auth.me();
+    if (result.error) {
       goto('/login');
+      return;
     }
+    currentUser = result.data;
+    authState.user = currentUser;
   });
 
   // Helper function to check if a path is active or a sub-route of it
@@ -60,7 +57,7 @@
   }
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await api.auth.logout();
     goto('/login');
   }
 </script>
@@ -154,6 +151,14 @@
             <IconAt size={16} class={isActive('/d/senders') ? 'opacity-90' : 'opacity-70'} />
             Senders
           </a>
+          <a href="/d/domains" class="group relative flex items-center gap-3 pl-4 pr-3 py-1.5 text-[13px] font-medium transition-colors {isActive('/d/domains') ? 'text-accent' : 'text-muted-foreground hover:text-foreground'}">
+            <div class="absolute left-[-1px] top-0 bottom-0 w-[2px] rounded-r-sm transition-colors {isActive('/d/domains') ? 'bg-transparent' : 'bg-transparent group-hover:bg-accent/50'}"></div>
+            {#if isActive('/d/domains')}
+              <div class="absolute left-[-1px] top-0 bottom-0 w-[2px] rounded-r-sm bg-accent" in:receive={{key: 'active-indicator'}} out:send={{key: 'active-indicator'}}></div>
+            {/if}
+            <IconHierarchy size={16} class={isActive('/d/domains') ? 'opacity-90' : 'opacity-70'} />
+            Domains
+          </a>
         </nav>
       </div>
 
@@ -217,11 +222,11 @@
             <img src={currentUser.avatar_url} alt="" class="w-9 h-9 rounded-full object-cover shrink-0 ring-2 ring-background group-hover:ring-accent/20 transition-all" onerror={() => sidebarAvatarFailed = true} />
           {:else}
             <div class="w-9 h-9 rounded-full bg-accent/15 text-accent flex items-center justify-center text-[13px] font-bold shrink-0 ring-2 ring-background group-hover:ring-accent/20 transition-all">
-              {userInitials()}
+              {userInitials}
             </div>
           {/if}
           <div class="min-w-0 flex-1">
-            <p class="text-[13px] font-semibold text-foreground truncate leading-tight group-hover:text-accent transition-colors">{userDisplayName()}</p>
+            <p class="text-[13px] font-semibold text-foreground truncate leading-tight group-hover:text-accent transition-colors">{userDisplayName}</p>
             <p class="text-[11px] text-muted-foreground truncate leading-tight mt-0.5">{currentUser.email}</p>
           </div>
         </a>
@@ -237,10 +242,10 @@
   </aside>
 
   <!-- Main Content -->
-  <main class="flex-1 overflow-y-auto px-10 py-8 bg-background relative">
-    <div class="max-w-[1200px] mx-auto grid">
+  <main class="flex-1 overflow-y-auto py-10 bg-background relative">
+    <div class="max-w-[1400px] w-full mx-auto px-12 lg:px-20 xl:px-24 grid gap-y-8">
       {#key page.url.pathname}
-        <div class="col-start-1 row-start-1" in:fly={{ y: 20, duration: 300, delay: 150, easing: cubicOut }} out:fade={{ duration: 150 }}>
+        <div class="col-start-1 row-start-1 w-full space-y-8" in:fly={{ y: 20, duration: 300, delay: 150, easing: cubicOut }} out:fade={{ duration: 150 }}>
           {@render children()}
         </div>
       {/key}

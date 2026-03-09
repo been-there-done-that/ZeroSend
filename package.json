@@ -13,7 +13,8 @@
     "dev:backend": "uv run uvicorn main:app --port 7007 --reload",
     "dev": "concurrently \"bun run dev:backend\" \"bun run dev:ui\"",
     "check:ui": "cd ui && bun run check",
-    "lint:ui": "cd ui && bun run lint"
+    "lint:ui": "cd ui && bun run lint",
+    "build:frontend": "cd ui && bun run build"
   },
   "devDependencies": {
     "@types/bun": "latest",

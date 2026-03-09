@@ -1,0 +1,22 @@
+<script lang="ts">
+    import { IconArrowLeft } from '@tabler/icons-svelte';
+    import { goto } from '$app/navigation';
+    import ContactsTable from '$lib/components/ContactsTable.svelte';
+</script>
+
+<div>
+    <div class="mb-8 flex flex-col items-start justify-between">
+        <button 
+            onclick={() => goto('/d/contacts')}
+            class="flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground transition-colors mb-2"
+        >
+            <IconArrowLeft size={14} /> Back to Overview
+        </button>
+    </div>
+
+    <ContactsTable 
+        apiUrl="/api/v1/contacts" 
+        title="Global Contacts" 
+        showGroups={true} 
+    />
+</div>

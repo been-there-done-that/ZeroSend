@@ -6,6 +6,7 @@
 	} from '@tabler/icons-svelte';
 	import { toast } from 'svelte-sonner';
 	import ConfirmationModal from '$lib/components/ConfirmationModal.svelte';
+	import { api } from '$lib/api.svelte';
 
 	interface UserProfile {
 		id: string;
@@ -35,7 +36,7 @@
 	let saving = $state(false);
 	let avatarFailed = $state(false);
 
-	let userInitials = $derived(() => {
+	let userInitials = $derived.by(() => {
 		if (user?.name) {
 			return user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 		}
@@ -103,25 +104,15 @@
 			return;
 		}
 		saving = true;
-		try {
-			const res = await fetch('/api/auth/me', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ name: nameInput.trim() })
-			});
-			if (res.ok) {
-				const updated = await res.json();
-				user = updated;
-				editingName = false;
-				toast.success('Name updated');
-			} else {
-				toast.error('Failed to update name');
-			}
-		} catch {
+		const result = await api.auth.updateMe({ name: nameInput.trim() });
+		if (result.error) {
 			toast.error('Failed to update name');
-		} finally {
-			saving = false;
+		} else {
+			user = result.data as UserProfile;
+			editingName = false;
+			toast.success('Name updated');
 		}
+		saving = false;
 	}
 
 	function handleNameKeydown(e: KeyboardEvent) {
@@ -139,21 +130,17 @@
 		const session = sessions.find(s => s.id === id);
 		const isCurrent = session?.is_current;
 		
-		try {
-			const res = await fetch(`/api/auth/sessions/${id}`, { method: 'DELETE' });
-			if (res.ok) {
-				if (isCurrent) {
-					toast.success('Current session revoked, logging out...');
-					window.location.href = '/login';
-				} else {
-					sessions = sessions.filter(s => s.id !== id);
-					toast.success('Session revoked');
-				}
-			} else {
-				toast.error('Failed to revoke session');
-			}
-		} catch {
+		const result = await api.auth.deleteSession(id);
+		if (result.error) {
 			toast.error('Failed to revoke session');
+		} else {
+			if (isCurrent) {
+				toast.success('Current session revoked, logging out...');
+				window.location.href = '/login';
+			} else {
+				sessions = sessions.filter(s => s.id !== id);
+				toast.success('Session revoked');
+			}
 		}
 	}
 
@@ -171,34 +158,25 @@
 	}
 
 	async function revokeAllSessions() {
-		try {
-			const res = await fetch('/api/auth/sessions', { method: 'DELETE' });
-			if (res.ok) {
-				toast.success('All sessions revoked');
-				window.location.href = '/login';
-			} else {
-				toast.error('Failed to revoke sessions');
-			}
-		} catch {
+		const result = await api.auth.deleteAllSessions();
+		if (result.error) {
 			toast.error('Failed to revoke sessions');
-		} finally {
-			showRevokeAllConfirm = false;
+		} else {
+			toast.success('All sessions revoked');
+			window.location.href = '/login';
 		}
+		showRevokeAllConfirm = false;
 	}
 
 	onMount(async () => {
-		try {
-			const [meRes, sessRes] = await Promise.all([
-				fetch('/api/auth/me'),
-				fetch('/api/auth/sessions')
-			]);
-			if (meRes.ok) user = await meRes.json();
-			if (sessRes.ok) sessions = await sessRes.json();
-		} catch (e) {
-			toast.error('Failed to load profile data');
-		} finally {
-			loading = false;
-		}
+		const [meResult, sessResult] = await Promise.all([
+			api.auth.me(),
+			api.auth.sessions()
+		]);
+		if (meResult.data) user = meResult.data as UserProfile;
+		if (sessResult.data) sessions = sessResult.data;
+		if (meResult.error) toast.error('Failed to load profile data');
+		loading = false;
 	});
 </script>
 
@@ -210,11 +188,40 @@
 	</div>
 
 	{#if loading}
-		<div class="flex items-center justify-center py-20">
-			<svg class="animate-spin h-5 w-5 text-muted-foreground" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-				<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-				<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-			</svg>
+		<!-- Profile Skeleton -->
+		<div class="border border-border-subtle rounded-lg overflow-hidden bg-background">
+			<div class="px-5 py-5 flex items-start gap-4">
+				<div class="w-14 h-14 rounded-full bg-surface/30 animate-pulse shrink-0"></div>
+				<div class="flex-1 space-y-2 pt-1">
+					<div class="h-4 w-1/3 bg-surface/30 rounded animate-pulse"></div>
+					<div class="h-3 w-1/4 bg-surface/30 rounded animate-pulse"></div>
+				</div>
+			</div>
+			<div class="border-t border-border-subtle px-5 py-3 space-y-2.5">
+				<div class="flex justify-between items-center"><div class="h-3 w-16 bg-surface/30 rounded animate-pulse"></div><div class="h-3 w-24 bg-surface/30 rounded animate-pulse"></div></div>
+				<div class="flex justify-between items-center"><div class="h-3 w-24 bg-surface/30 rounded animate-pulse"></div><div class="h-3 w-32 bg-surface/30 rounded animate-pulse"></div></div>
+			</div>
+		</div>
+
+		<!-- Sessions Skeleton -->
+		<div class="mt-8">
+			<div class="flex items-center justify-between mb-3 border-b border-border-subtle pb-2">
+				<div class="h-4 w-32 bg-surface/30 rounded animate-pulse"></div>
+			</div>
+			<div class="space-y-1.5">
+				{#each Array(2) as _}
+					<div class="border border-border-subtle rounded-lg px-4 py-3 flex items-center justify-between gap-3">
+						<div class="flex items-center gap-3">
+							<div class="w-7 h-7 rounded bg-surface/30 animate-pulse shrink-0"></div>
+							<div class="space-y-1.5">
+								<div class="h-3 w-40 bg-surface/30 rounded animate-pulse"></div>
+								<div class="h-2 w-24 bg-surface/30 rounded animate-pulse"></div>
+							</div>
+						</div>
+						<div class="h-6 w-16 bg-surface/30 rounded animate-pulse"></div>
+					</div>
+				{/each}
+			</div>
 		</div>
 	{:else if user}
 		<!-- Profile Card -->
@@ -230,7 +237,7 @@
 					/>
 				{:else}
 					<div class="w-14 h-14 rounded-full bg-accent/10 text-accent flex items-center justify-center text-base font-bold shrink-0">
-						{userInitials()}
+						{userInitials}
 					</div>
 				{/if}
 
@@ -243,7 +250,6 @@
 								bind:value={nameInput}
 								onkeydown={handleNameKeydown}
 								class="bg-muted/40 border border-border-subtle rounded px-2 py-1 text-sm text-foreground outline-none focus:border-accent w-full max-w-[220px]"
-								autofocus
 								disabled={saving}
 							/>
 							<button

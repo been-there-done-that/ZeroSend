@@ -4,16 +4,11 @@
     import { IconEye, IconEyeOff } from '@tabler/icons-svelte';
     import favicon from '$lib/assets/favicon.svg';
     import { toast } from 'svelte-sonner';
+    import { api } from '$lib/api.svelte';
 
     onMount(async () => {
-        try {
-            const res = await fetch('/api/auth/me');
-            if (res.ok) {
-                goto('/d/dashboard');
-            }
-        } catch (e) {
-            // Not authenticated, stay on login page
-        }
+        const result = await api.auth.me();
+        if (!result.error) goto('/d/dashboard');
     });
 
     let email = $state('');
@@ -51,23 +46,13 @@
 
         if (isValid) {
             isSubmitting = true;
-            try {
-                const res = await fetch('/api/auth/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password })
-                });
-                if (res.ok) {
-                    window.location.href = '/d/dashboard';
-                } else {
-                    const data = await res.json();
-                    toast.error(data.detail || 'Login failed');
-                }
-            } catch (err) {
-                toast.error('Network error. Please try again.');
-            } finally {
-                isSubmitting = false;
+            const result = await api.auth.login({ email, password });
+            if (result.error) {
+                toast.error(result.error);
+            } else {
+                window.location.href = '/d/dashboard';
             }
+            isSubmitting = false;
         }
     }
 </script>
@@ -177,8 +162,8 @@
     <!-- Footer -->
     <div class="mt-8 text-center text-[11px] text-muted-foreground">
         By signing in, you agree to ZeroSend
-        <a href="#" class="underline hover:text-foreground ml-1">Terms of Service</a> and 
-        <a href="#" class="underline hover:text-foreground ml-1">Privacy Policy</a>.
+        <a href="/terms" class="underline hover:text-foreground ml-1">Terms of Service</a> and 
+        <a href="/privacy" class="underline hover:text-foreground ml-1">Privacy Policy</a>.
     </div>
 </div>
 
@@ -422,21 +407,4 @@
         to { transform: rotate(360deg); }
     }
 
-    /* ── Footer ── */
-    .login-footer {
-        margin-top: 1.5rem;
-        font-size: 0.7rem;
-        color: var(--theme-fg-tertiary);
-        text-align: center;
-    }
-    .footer-link {
-        color: var(--theme-fg-primary);
-        text-decoration: underline;
-        text-underline-offset: 2px;
-        font-weight: 500;
-        transition: color 0.15s;
-    }
-    .footer-link:hover {
-        color: var(--theme-accent-primary);
-    }
 </style>

@@ -6,25 +6,26 @@
     import { authState } from '$lib/stores/auth.svelte';
     import CustomSelect from '$lib/components/CustomSelect.svelte';
     import CustomCombobox from '$lib/components/CustomCombobox.svelte';
+    import { api } from '$lib/api.svelte';
 
 
     // ── State ──
-    let step = 1; // 1: Upload, 2: Map, 3: Preview, 4: Summary
-    let isUploading = false;
-    let isImporting = false;
-    let errorMsg = '';
+    let step = $state(1); // 1: Upload, 2: Map, 3: Preview, 4: Summary
+    let isUploading = $state(false);
+    let isImporting = $state(false);
+    let errorMsg = $state('');
 
     // Step 1
-    let fileInput: HTMLInputElement;
-    let uploadedFileName = '';
-    let groupName = '';
-    let groups: any[] = [];
+    let fileInput = $state<HTMLInputElement>();
+    let uploadedFileName = $state('');
+    let groupName = $state('');
+    let groups = $state<any[]>([]);
 
     // Step 2 — raw data from backend
-    let fileHeaders: string[] = [];
-    let fileRows: any[][] = [];
-    let totalRows = 0;
-    let previewContacts: { email: string, first_name: string, last_name: string, custom_data?: any, id: string }[] = [];
+    let fileHeaders = $state<string[]>([]);
+    let fileRows = $state<any[][]>([]);
+    let totalRows = $state(0);
+    let previewContacts = $state<{ email: string, first_name: string, last_name: string, custom_data?: any, id: string }[]>([]);
 
 
     const SYSTEM_FIELDS = [
@@ -37,7 +38,7 @@
 
     
     // Compute options for a specific header, disabling already used fields
-    $: getAvailableFields = (idx: number) => {
+    let getAvailableFields = $derived.by(() => (idx: number) => {
         const usedFields = new Set(
             Object.entries(columnMapping)
                 .filter(([id, v]) => Number(id) !== idx && v && v !== '__skip__')
@@ -48,20 +49,18 @@
             ...f,
             disabled: f.value ? usedFields.has(f.value) : false
         }));
-    };
+    });
 
-    let columnMapping: Record<number, string> = {};
+    let columnMapping = $state<Record<number, string>>({});
 
 
     // Step 3 — results
-    let importResult: any = null;
+    let importResult = $state<any>(null);
 
     // ── Lifecycle ──
     onMount(async () => {
-        try {
-            const res = await fetch('/api/v1/groups');
-            if (res.ok) groups = await res.json();
-        } catch (e) { /* ignore */ }
+        const result = await api.groups.list();
+        if (result.data) groups = result.data;
     });
 
     // ── Auto-mapping heuristic ──
@@ -95,10 +94,10 @@
 
     const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-    $: mappedCount = Object.values(columnMapping).filter(v => v && v !== '__skip__').length;
+    let mappedCount = $derived(Object.values(columnMapping).filter(v => v && v !== '__skip__').length);
 
-    $: unmappedCount = Object.values(columnMapping).filter(v => !v).length;
-    $: hasEmailMapping = Object.values(columnMapping).includes('email');
+    let unmappedCount = $derived(Object.values(columnMapping).filter(v => !v).length);
+    let hasEmailMapping = $derived(Object.values(columnMapping).includes('email'));
 
     // ── Handlers ──
 
@@ -113,32 +112,25 @@
         const formData = new FormData();
         formData.append('file', file);
 
-        try {
-            const res = await fetch('/api/v1/imports/parse-file', {
-                method: 'POST',
-                body: formData
-            });
+        const result = await api.imports.parseFile(formData);
 
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.detail || 'Failed to parse file');
-            }
-
-            const data = await res.json();
-            fileHeaders = data.headers;
-            fileRows = data.rows;
-            totalRows = data.total;
-
-            if (totalRows === 0) throw new Error('No data rows found in file.');
-
-            columnMapping = autoMap(fileHeaders);
-            step = 2;
-        } catch (e: any) {
-            errorMsg = e.message;
+        if (result.error) {
+            errorMsg = result.error;
             uploadedFileName = '';
-        } finally {
-            isUploading = false;
+        } else {
+            fileHeaders = result.data!.headers;
+            fileRows = result.data!.rows;
+            totalRows = result.data!.total;
+
+            if (totalRows === 0) {
+                errorMsg = 'No data rows found in file.';
+                uploadedFileName = '';
+            } else {
+                columnMapping = autoMap(fileHeaders);
+                step = 2;
+            }
         }
+        isUploading = false;
     }
 
     function removeFile() {
@@ -208,30 +200,23 @@
                 if (existingGroup) {
                     group_ids.push(existingGroup.id);
                 } else {
-                    const groupRes = await fetch('/api/v1/groups', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ name: groupName.trim() })
-                    });
-                    if (groupRes.ok) {
-                        const groupData = await groupRes.json();
-                        group_ids.push(groupData.id);
+                    const groupResult = await api.groups.create({ name: groupName.trim() });
+                    if (groupResult.data) {
+                        group_ids.push(groupResult.data.id);
                     }
                 }
             }
 
 
-            const res = await fetch('/api/v1/imports/bulk', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ contacts, group_ids: group_ids.length > 0 ? group_ids : undefined })
-            });
+            const result = await api.imports.bulk({ contacts, group_ids: group_ids.length > 0 ? group_ids : undefined });
 
-            const result = await res.json();
-            importResult = result;
-
-            toast.success(`Imported ${importResult.added} contacts!`);
-            step = 4;
+            if (result.error) {
+                errorMsg = result.error;
+            } else {
+                importResult = result.data;
+                toast.success(`Imported ${importResult.added} contacts!`);
+                step = 4;
+            }
 
         } catch (e: any) {
             errorMsg = e.message;
@@ -241,7 +226,7 @@
     }
 </script>
 
-<div class="max-w-3xl mx-auto px-4 sm:px-6 py-12">
+<div class="py-12">
     <!-- Header -->
     <div class="mb-8 flex items-end justify-between">
         <div>
@@ -250,7 +235,7 @@
         </div>
         {#if step < 4}
             <button 
-                on:click={() => goto('/d/contacts')} 
+                onclick={() => goto('/d/contacts')} 
                 class="text-[11px] font-bold tracking-widest uppercase text-muted-foreground hover:text-foreground transition-all"
             >
                 Cancel
@@ -265,7 +250,7 @@
             <div class="flex-1">
                 <p class="text-[13px] text-red-400">{errorMsg}</p>
             </div>
-            <button on:click={() => errorMsg = ''} class="text-red-400 hover:text-red-300">
+            <button onclick={() => errorMsg = ''} class="text-red-400 hover:text-red-300">
                 <IconX size={16} />
             </button>
         </div>
@@ -295,15 +280,19 @@
                             accept=".csv,.xlsx,.json" 
                             class="hidden" 
                             bind:this={fileInput}
-                            on:change={handleFileUpload}
+                            onchange={handleFileUpload}
                         />
                         <button 
-                            on:click={() => fileInput.click()}
+                            onclick={() => fileInput?.click()}
                             disabled={isUploading}
                             class="w-full border-2 border-dashed border-border-subtle rounded-xl p-8 flex flex-col items-center justify-center text-center hover:border-muted-foreground hover:bg-hover/30 transition-all cursor-pointer group disabled:opacity-50 disabled:cursor-wait"
                         >
                             <div class="w-12 h-12 bg-surface border border-border-subtle rounded-lg flex items-center justify-center text-muted-foreground mb-3 shadow-sm group-hover:border-muted-foreground transition-colors">
-                                <IconFileSpreadsheet size={24} stroke={1.5} />
+                                {#if isUploading}
+                                    <div class="w-6 h-6 border-2 border-border-subtle border-t-foreground rounded-full animate-spin"></div>
+                                {:else}
+                                    <IconFileSpreadsheet size={24} stroke={1.5} />
+                                {/if}
                             </div>
                             <span class="text-[13px] font-medium text-foreground">
                                 {#if isUploading}Parsing file…{:else}Select a file to upload{/if}
@@ -318,7 +307,7 @@
                                 </div>
                                 <span class="text-[13px] font-medium text-foreground">{uploadedFileName}</span>
                             </div>
-                            <button on:click={removeFile} class="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:bg-red-500/10 hover:text-red-500 transition-all">
+                            <button onclick={removeFile} class="w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:bg-red-500/10 hover:text-red-500 transition-all">
                                 <IconX size={16} />
                             </button>
                         </div>
@@ -355,14 +344,14 @@
                         <span class="ml-auto text-muted-foreground">We found <strong class="text-foreground">{totalRows}</strong> contacts to import</span>
                     </div>
 
-                    <div class="border border-border-subtle rounded-xl bg-background overflow-hidden">
-                        <div class="grid grid-cols-12 gap-0 bg-surface px-6 py-2 border-b border-border-subtle items-center">
+                    <div class="border border-border-subtle rounded-xl bg-background shadow-sm overflow-visible">
+                        <div class="grid grid-cols-12 gap-0 bg-surface px-6 py-2 border-b border-border-subtle items-center rounded-t-xl">
                             <div class="col-span-5 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Field From File</div>
                             <div class="col-span-4 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Map To Field</div>
                             <div class="col-span-3 text-[10px] font-bold tracking-widest uppercase text-muted-foreground">Status</div>
                         </div>
                         {#each fileHeaders as header, idx}
-                            <div class="grid grid-cols-12 gap-0 px-6 py-1 border-b border-border-subtle/50 last:border-b-0 items-center min-h-[48px]">
+                            <div class="grid grid-cols-12 gap-0 px-6 py-1 border-b border-border-subtle/50 last:border-b-0 items-center min-h-[48px] last:rounded-b-xl">
                                 <div class="col-span-5 flex items-center gap-2">
                                     {#if columnMapping[idx] && columnMapping[idx] !== '__skip__'}
                                         <div class="w-4 h-4 rounded-full bg-green-500/10 flex items-center justify-center flex-shrink-0 border border-green-500/20"><IconCheck size={10} class="text-green-500" /></div>
@@ -396,13 +385,13 @@
 
                     <div class="mt-6 flex items-center justify-between">
                         <button 
-                            on:click={() => step = 1}
+                            onclick={() => step = 1}
                             class="text-[11px] font-bold tracking-widest uppercase text-muted-foreground hover:text-foreground transition-all"
                         >
                             Back to Upload
                         </button>
                         <button 
-                            on:click={handleNextStep}
+                            onclick={handleNextStep}
                             disabled={!hasEmailMapping}
                             class="flex items-center justify-center gap-2 px-5 py-2 text-[11px] font-bold tracking-widest uppercase text-background bg-foreground border border-foreground rounded hover:bg-foreground/90 transition-all disabled:opacity-20 shadow-sm active:scale-[0.98]"
                         >
@@ -491,7 +480,7 @@
                             </div>
                             <div class="flex-1 max-w-sm">
                                 <button 
-                                    on:click={handleStartImport}
+                                    onclick={handleStartImport}
                                     disabled={isImporting || !previewContacts.some(c => validateEmail(c.email))}
                                     class="w-full h-[38px] flex items-center justify-center gap-2 px-6 py-2 text-[11px] font-bold tracking-widest uppercase text-background bg-foreground border border-foreground rounded hover:bg-foreground/90 transition-all disabled:opacity-20 shadow-sm active:scale-[0.98]"
                                 >
@@ -507,7 +496,7 @@
                     </div>
 
                     <button 
-                        on:click={() => step = 2}
+                        onclick={() => step = 2}
                         class="mt-4 text-[11px] font-bold tracking-widest uppercase text-muted-foreground hover:text-foreground transition-all"
                     >
                         Back to Mapping
@@ -568,13 +557,13 @@
 
                             <div class="flex items-center gap-4 border-t border-border-subtle pt-6 mt-4">
                                 <button
-                                    on:click={() => goto('/d/contacts')}
+                                    onclick={() => goto('/d/contacts')}
                                     class="px-5 py-2.5 text-[11px] font-bold tracking-widest uppercase text-background bg-[#131B2A] border border-[#131B2A] rounded hover:opacity-90 transition-all shadow-sm active:scale-[0.98] flex items-center gap-2"
                                 >
                                     VIEW CONTACTS <IconArrowRight size={14} />
                                 </button>
                                 <button
-                                    on:click={() => {
+                                    onclick={() => {
                                         step = 1;
                                         removeFile();
                                     }}

@@ -23,6 +23,8 @@ class User(Base):
 
     oauth_accounts = relationship("OAuthAccount", back_populates="user", cascade="all, delete-orphan")
     sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan")
+    domains = relationship("Domain", back_populates="user", cascade="all, delete-orphan")
+    senders = relationship("Sender", back_populates="user", cascade="all, delete-orphan")
 
 
 class OAuthAccount(Base):
@@ -107,3 +109,47 @@ class GroupMembership(Base):
     contact_id = Column(String(36), ForeignKey("contacts.id", ondelete="CASCADE"), primary_key=True)
     group_id = Column(String(36), ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class Domain(Base):
+    __tablename__ = "domains"
+
+    id = Column(String(36), primary_key=True, default=generate_uuidv7, index=True)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name = Column(String(255), nullable=False)
+    status = Column(String(50), default="pending") # pending, verified, failed
+    region = Column(String(50), default="us-east-1")
+    dkim_tokens = Column(JSON, nullable=True)
+    
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    user = relationship("User", back_populates="domains")
+    senders = relationship("Sender", back_populates="domain", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        Index("uix_user_domain_name", "user_id", "name", unique=True),
+    )
+
+
+class Sender(Base):
+    __tablename__ = "senders"
+
+    id = Column(String(36), primary_key=True, default=generate_uuidv7, index=True)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    domain_id = Column(String(36), ForeignKey("domains.id", ondelete="SET NULL"), nullable=True)
+    
+    name = Column(String(255), nullable=False)
+    from_email = Column(String(255), nullable=False)
+    reply_to = Column(String(255), nullable=True)
+    is_verified = Column(Boolean, default=False)
+    
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    user = relationship("User", back_populates="senders")
+    domain = relationship("Domain", back_populates="senders")
+
+    __table_args__ = (
+        Index("uix_user_sender_email", "user_id", "from_email", unique=True),
+    )

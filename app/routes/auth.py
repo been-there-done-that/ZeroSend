@@ -151,7 +151,7 @@ def delete_session(session_id: str, user: User = Depends(get_current_user), db: 
     ).first()
     
     if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+        raise HTTPException(status_code=400, detail="Session not found")
         
     token_hash = session.token_hash
     db.delete(session)

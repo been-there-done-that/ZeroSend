@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 from cachetools import TTLCache
 from fastapi import Request, HTTPException, status, Depends
-from sqlalchemy.orm import Session as DBSession
+from sqlalchemy.orm import Session as DBSession, joinedload
 
 from app.database import get_db
 from app.models import User, Session
@@ -62,7 +62,7 @@ def validate_session(db: DBSession, raw_token: str) -> User | None:
         return cached_user
         
     # 2. Cache miss -> DB lookup
-    session = db.query(Session).filter(Session.token_hash == token_hash).first()
+    session = db.query(Session).options(joinedload(Session.user)).filter(Session.token_hash == token_hash).first()
     
     if session is None:
         return None

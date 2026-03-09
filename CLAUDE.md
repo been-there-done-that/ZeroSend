@@ -36,76 +36,43 @@ test("hello world", () => {
 });
 ```
 
-## Frontend
+## Frontend (Svelte 5)
 
-Use HTML imports with `Bun.serve()`. Don't use `vite`. HTML imports fully support React, CSS, Tailwind.
+This project uses SvelteKit with Svelte 5. All new development MUST follow Svelte 5 conventions:
 
-Server:
+### Runes
+- Use `$props()` instead of `export let`.
+- Use `$state()` for mutable component state.
+- Use `$derived()` instead of reactive declarations (`$:`).
+- Use `$effect()` instead of reactive statements (`$:`) when side effects are required.
+- Use `$bindable()` for props that need two-way binding.
 
-```ts#index.ts
-import index from "./index.html"
+### Event Handling
+- Use the `onevent` syntax (e.g., `onclick`, `onkeydown`) instead of the legacy `on:event` (e.g., `on:click`).
+- Avoid `createEventDispatcher`; pass callback functions as props instead.
 
-Bun.serve({
-  routes: {
-    "/": index,
-    "/api/users/:id": {
-      GET: (req) => {
-        return new Response(JSON.stringify({ id: req.params.id }));
-      },
-    },
-  },
-  // optional websocket support
-  websocket: {
-    open: (ws) => {
-      ws.send("Hello, world!");
-    },
-    message: (ws, message) => {
-      ws.send(message);
-    },
-    close: (ws) => {
-      // handle close
-    }
-  },
-  development: {
-    hmr: true,
-    console: true,
+### Examples
+
+**Correct Svelte 5 Component:**
+```svelte
+<script lang="ts">
+  let { title = 'Default', value = $bindable(0), onchange } = $props();
+  let count = $state(0);
+  let doubled = $derived(count * 2);
+
+  function handleClick() {
+    count += 1;
+    value += 1;
+    if (onchange) onchange(value);
   }
-})
+</script>
+
+<button onclick={handleClick}>
+  {title}: {count} (Doubled: {doubled})
+</button>
 ```
 
-HTML files can import .tsx, .jsx or .js files directly and Bun's bundler will transpile & bundle automatically. `<link>` tags can point to stylesheets and Bun's CSS bundler will bundle.
-
-```html#index.html
-<html>
-  <body>
-    <h1>Hello, world!</h1>
-    <script type="module" src="./frontend.tsx"></script>
-  </body>
-</html>
-```
-
-With the following `frontend.tsx`:
-
-```tsx#frontend.tsx
-import React from "react";
-import { createRoot } from "react-dom/client";
-
-// import .css files directly and it works
-import './index.css';
-
-const root = createRoot(document.body);
-
-export default function Frontend() {
-  return <h1>Hello, world!</h1>;
-}
-
-root.render(<Frontend />);
-```
-
-Then, run index.ts
-
-```sh
-bun --hot ./index.ts
-```
-
-For more information, read the Bun API docs in `node_modules/bun-types/docs/**.mdx`.
+### Tooling
+- Use `bun run dev` to start the development server.
+- Use `bun run check` to verify types and Svelte syntax.
+- Use `bun run build` to create a production bundle.
