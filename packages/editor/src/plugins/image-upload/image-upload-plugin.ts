@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core';
-import { Node } from '@tiptap/pm/model';
+import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { EditorView } from '@tiptap/pm/view';
+import type { EditorView } from '@tiptap/pm/view';
 
 export type ImageUploadPluginOptions = {
   editor: Editor;

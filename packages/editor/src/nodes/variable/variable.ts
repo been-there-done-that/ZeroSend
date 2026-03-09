@@ -1,5 +1,5 @@
 import { Editor, mergeAttributes, Node } from '@tiptap/core';
-import { Node as TNode } from '@tiptap/pm/model';
+import type { Node as TNode } from '@tiptap/pm/model';
 import { PluginKey } from '@tiptap/pm/state';
 import Suggestion, { type SuggestionOptions } from '@tiptap/suggestion';
 

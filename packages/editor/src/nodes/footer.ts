@@ -1,8 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
-import {
-  AllowedTextDirection,
-  DEFAULT_TEXT_DIRECTION,
-} from './paragraph/paragraph';
+import type { AllowedTextDirection } from './paragraph/paragraph';
+import { DEFAULT_TEXT_DIRECTION } from './paragraph/paragraph';
 
 export interface FooterOptions {
   HTMLAttributes: Record<string, any>;
@@ -63,16 +61,16 @@ export const Footer = Node.create<FooterOptions>({
     return {
       setFooter:
         () =>
-        ({ commands }) => {
-          return commands.setNode(this.name);
-        },
+          ({ commands }) => {
+            return commands.setNode(this.name);
+          },
       setFooterTextDirection:
         (direction: AllowedTextDirection) =>
-        ({ commands }) => {
-          return commands.updateAttributes('footer', {
-            textDirection: direction,
-          });
-        },
+          ({ commands }) => {
+            return commands.updateAttributes('footer', {
+              textDirection: direction,
+            });
+          },
     };
   },
 

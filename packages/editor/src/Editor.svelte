@@ -2,10 +2,24 @@
   import { onMount, onDestroy } from 'svelte';
   import { Editor as TiptapEditor } from '@tiptap/core';
   import type { JSONContent, AnyExtension, FocusPosition } from '@tiptap/core';
+  import './styles/editor.css';
   import { setEditorContext } from './context.svelte';
   import { MailyKit } from './extensions/maily-kit';
+  import { SlashCommandExtension } from './extensions/slash-command/slash-command';
   import { SelectionExtension } from './extensions/selection/selection';
   import { TrailingNode } from './extensions/tailing-node/tailing-node';
+  import { VariableExtension, type Variables } from './nodes/variable/variable';
+  import { getVariableSuggestions } from './nodes/variable/variable-suggestions';
+  import { InlineImageExtension } from './nodes/inline-image/inline-image';
+  import { HTMLCodeBlockExtension } from './nodes/html/html';
+  import EditorMenuBar from './components/toolbar/EditorMenuBar.svelte';
+  import TextBubbleMenu from './components/menus/TextBubbleMenu.svelte';
+  import NodeBubbleMenu from './components/menus/NodeBubbleMenu.svelte';
+  import ImageBubbleMenu from './components/menus/ImageBubbleMenu.svelte';
+  import RepeatBubbleMenu from './components/menus/RepeatBubbleMenu.svelte';
+  import SectionBubbleMenu from './components/menus/SectionBubbleMenu.svelte';
+  import SpacerBubbleMenu from './components/menus/SpacerBubbleMenu.svelte';
+  import ColumnsBubbleMenu from './components/menus/ColumnsBubbleMenu.svelte';
 
   interface Props {
     contentJson?: JSONContent;
@@ -17,6 +31,7 @@
     autofocus?: FocusPosition;
     class?: string;
     placeholderUrl?: string;
+    variables?: Variables;
   }
 
   let {
@@ -29,18 +44,23 @@
     autofocus = 'end',
     class: className = '',
     placeholderUrl = '',
+    variables = [],
   }: Props = $props();
 
   let editorElement: HTMLDivElement;
   let editor: TiptapEditor | null = $state(null);
 
-  setEditorContext({ placeholderUrl });
+  setEditorContext({
+    get placeholderUrl() {
+      return placeholderUrl;
+    },
+  });
 
   onMount(() => {
-    const content = contentJson
+    const content: string | JSONContent = contentJson
       ? contentJson.type === 'doc'
         ? contentJson
-        : { type: 'doc', content: contentJson }
+        : { type: 'doc', content: [contentJson] }
       : contentHtml || {
           type: 'doc',
           content: [{ type: 'paragraph', content: [] }],
@@ -48,6 +68,13 @@
 
     const defaultExtensions: AnyExtension[] = [
       MailyKit,
+      InlineImageExtension,
+      HTMLCodeBlockExtension,
+      VariableExtension.configure({
+        variables,
+        suggestion: getVariableSuggestions(),
+      }),
+      SlashCommandExtension,
       SelectionExtension,
       TrailingNode,
     ];
@@ -91,23 +118,18 @@
 </script>
 
 <div class="zerosend-editor">
+  {#if editor}
+    <EditorMenuBar {editor} />
+    <TextBubbleMenu {editor} />
+    <ImageBubbleMenu {editor} />
+    <RepeatBubbleMenu {editor} />
+    <SectionBubbleMenu {editor} />
+    <SpacerBubbleMenu {editor} />
+    <ColumnsBubbleMenu {editor} />
+    <NodeBubbleMenu {editor} />
+  {/if}
   <div
     class="mt-4 rounded border border-gray-200 bg-white p-4"
     bind:this={editorElement}
   ></div>
 </div>
-
-<style>
-  .zerosend-editor :global(.ProseMirror) {
-    min-height: 200px;
-    outline: none;
-  }
-
-  .zerosend-editor :global(.ProseMirror p.is-editor-empty:first-child::before) {
-    color: #adb5bd;
-    content: attr(data-placeholder);
-    float: left;
-    height: 0;
-    pointer-events: none;
-  }
-</style>

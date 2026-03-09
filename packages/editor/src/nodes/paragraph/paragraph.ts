@@ -1,4 +1,4 @@
-import { Command } from '@tiptap/core';
+import type { Command } from '@tiptap/core';
 import TiptapParagraph from '@tiptap/extension-paragraph';
 import { DEFAULT_SECTION_SHOW_IF_KEY } from '../section/section';
 
@@ -67,11 +67,11 @@ export const ParagraphExtension = TiptapParagraph.extend({
       ...this.parent?.(),
       setTextDirection:
         (direction: AllowedTextDirection): Command =>
-        ({ commands }) => {
-          return commands.updateAttributes(this.name, {
-            textDirection: direction,
-          });
-        },
+          ({ commands }) => {
+            return commands.updateAttributes(this.name, {
+              textDirection: direction,
+            });
+          },
     };
   },
 });

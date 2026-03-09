@@ -1,0 +1,231 @@
+# Svelte 5 Email Editor — Maily-style Implementation Plan
+
+Build a feature-equivalent email editor inspired by the [maily.to](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/maily.to) React reference, as a **standalone package** in the monorepo, rewritten for **Svelte 5 + TipTap**.
+
+---
+
+## Architecture Overview
+
+```mermaid
+graph TD
+  subgraph "Monorepo Root (Turborepo + Bun Workspaces)"
+    subgraph "packages/editor"
+      A["@zerosend/editor<br/>Svelte 5 editor + TipTap"]
+      B["render/<br/>JSON → HTML"]
+      C["shared/<br/>Types, themes"]
+    end
+    subgraph "packages/* (future packages)"
+      E["@zerosend/...<br/>Scalable"]
+    end
+    D["ui/<br/>SvelteKit app"]
+  end
+
+  C --> A
+  C --> B
+  A --> D
+  B --> D
+```
+
+**Monorepo tooling**:
+- **Turborepo** — task orchestration, caching, dependency-aware builds
+- **Bun Workspaces** — package resolution (`packages/*`, `ui`)
+- Scalable: add any new package under `packages/` and it's automatically part of the pipeline
+
+**Package location**: `packages/editor/` at the monorepo root, alongside `ui/`.
+
+---
+
+## Key Decisions (from your feedback)
+
+| Decision | Choice |
+|----------|--------|
+| **Styling** | Remap `mly:` prefix to standard Tailwind classes — cleaner long-term |
+| **Icons** | `@tabler/icons-svelte` (already in deps) — map to equivalent icons |
+| **Test runner** | `bun test` (vitest via bun) |
+| **Package structure** | Standalone `packages/editor/` package in monorepo |
+
+---
+
+## Feasibility Summary
+
+| Area | Status |
+|------|--------|
+| TipTap + Svelte 5 | ✅ `svelte-tiptap` v3.x provides `SvelteNodeViewRenderer`, `SvelteRenderer` |
+| Extensions (nodes, commands) | ✅ ~60% framework-agnostic, directly copyable |
+| Node views (Button, Image, etc.) | ⚠️ Must rewrite from React → Svelte 5 components |
+| Bubble menus & toolbar | ⚠️ Must rewrite from React+Radix → Svelte 5 |
+| Slash command UI | ⚠️ `ReactRenderer` → `SvelteRenderer` + tippy.js |
+| Render (JSON → HTML) | ⚠️ Maily uses React Email; we build a pure TS string builder |
+| Tailwind prefix remap | ⚠️ All `mly:` classes → standard Tailwind (systematic find/replace) |
+
+---
+
+## Package Structure
+
+```
+packages/editor/
+├── package.json                   # @zerosend/editor
+├── tsconfig.json
+├── vite.config.ts                 # Library build
+├── src/
+│   ├── index.ts                   # Public API
+│   ├── Editor.svelte              # Root editor component
+│   ├── context.svelte.ts          # Svelte 5 context (replaces React Context)
+│   ├── extensions/
+│   │   ├── index.ts               # Extension composition
+│   │   ├── maily-kit.ts           # COPY (bundle of standard extensions)
+│   │   ├── color.ts               # COPY
+│   │   ├── horizontal-rule.ts     # COPY
+│   │   ├── placeholder.ts         # COPY
+│   │   ├── selection.ts           # COPY
+│   │   ├── slash-command/
+│   │   │   ├── slash-command.ts   # COPY (framework-agnostic)
+│   │   │   ├── CommandPalette.svelte  # NEW
+│   │   │   ├── SlashCommandItem.svelte
+│   │   │   ├── default-commands.ts    # Adapted (tabler icons)
+│   │   │   └── search.ts             # COPY
+│   │   └── image-upload/
+│   │       └── image-upload.ts    # COPY
+│   ├── nodes/
+│   │   ├── button/
+│   │   │   ├── button.ts          # COPY + SvelteNodeViewRenderer
+│   │   │   ├── ButtonView.svelte  # NEW
+│   │   │   └── ButtonLabelInput.svelte
+│   │   ├── section/section.ts     # COPY as-is
+│   │   ├── columns/{column,columns}.ts  # COPY
+│   │   ├── image/{image.ts, ImageView.svelte}
+│   │   ├── logo/{logo.ts, LogoView.svelte}
+│   │   ├── repeat/{repeat.ts, RepeatView.svelte}
+│   │   ├── html/{html.ts, HtmlView.svelte}
+│   │   ├── variable/{variable.ts, suggestions.ts}
+│   │   ├── inline-image/inline-image.ts
+│   │   ├── link-card.ts
+│   │   ├── link.ts, footer.ts, spacer.ts
+│   │   ├── heading.ts, paragraph.ts
+│   │   └── LinkCardView.svelte
+│   ├── components/
+│   │   ├── menus/                 # 9 bubble menus (all NEW Svelte)
+│   │   ├── toolbar/EditorMenuBar.svelte
+│   │   ├── ui/                    # ColorPicker, Select, Tooltip, Popover, etc.
+│   │   ├── AlignmentSwitch.svelte
+│   │   ├── ShowPopover.svelte
+│   │   └── ContentMenu.svelte
+│   ├── utils/                     # COPY all (framework-agnostic)
+│   ├── shared/                    # COPY from @maily-to/shared
+│   │   ├── theme.ts
+│   │   ├── css-variables.ts
+│   │   └── font.ts
+│   ├── render/                    # Pure TS JSON → HTML builder
+│   │   ├── index.ts
+│   │   └── render.ts
+│   └── styles/
+│       └── editor.css             # Tailwind styles (no mly: prefix)
+├── example/                       # Inline SvelteKit example app
+│   ├── package.json
+│   ├── svelte.config.js
+│   ├── vite.config.ts
+│   └── src/routes/+page.svelte    # Editor playground page
+```
+
+---
+
+## Phase Breakdown
+
+### Phase 1: Turborepo + Foundation
+
+**Step 1a — Turborepo & Workspace setup**:
+- Add `turbo` as root devDependency
+- Create root [turbo.json](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/maily.to/turbo.json) with pipelines: `build`, `dev`, `check`, `test`
+- Add `workspaces` to root [package.json](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/package.json): `["packages/*", "ui"]`
+- Update root scripts to use `turbo run` (replace `cd && bun run` pattern)
+- Rename root [package.json](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/package.json) name to `zerosend`
+
+**Root [turbo.json](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/maily.to/turbo.json)**:
+```json
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "build/**", ".svelte-kit/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "check": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    }
+  }
+}
+```
+
+**Step 1b — Editor package scaffold**:
+- Create `packages/editor/` with [package.json](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/package.json) (`@zerosend/editor`), Vite library config, TypeScript
+- Install: `@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `svelte-tiptap`, `tippy.js`
+- Create minimal `Editor.svelte` + `context.svelte.ts`
+- Copy `shared/` types from maily.to
+- Add `@zerosend/editor` as dependency in [ui/package.json](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/ui/package.json)
+- Create smoke test in `packages/editor/example/` (minimal SvelteKit app that imports the editor)
+- **Verify**: `turbo run build` succeeds, example app renders editor at `localhost:5174`
+
+### Phase 2: Extensions & Nodes (framework-agnostic)
+- Copy all utility files (15 files, drop React hooks)
+- Copy `maily-kit.ts` and all pure node definitions
+- For nodes with views (Button, Image, Logo, Repeat, HTML, LinkCard): copy the [.ts](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/index.ts) file, swap `ReactNodeViewRenderer` → `SvelteNodeViewRenderer`
+- Remap all `mly:` Tailwind classes → standard Tailwind throughout
+- **Verify**: Extensions load, slash `/` triggers suggestion
+
+### Phase 3: Svelte Node Views
+- Rewrite 6 React node view components as Svelte 5 (runes syntax)
+- Build required UI sub-components (ColorPicker, Select, Popover, etc.)
+- Map `lucide-react` icons → `@tabler/icons-svelte` equivalents
+- **Verify**: Insert Button, Image, Logo via slash command — renders and is interactive
+
+### Phase 4: Bubble Menus & Toolbar
+- Rewrite 9 bubble menus as Svelte 5 components
+- Build `EditorMenuBar.svelte` toolbar
+- Use tippy.js for positioning (framework-agnostic)
+- **Verify**: Select text → TextBubbleMenu appears; click image → ImageBubbleMenu
+
+### Phase 5: Slash Command System
+- Rewrite `CommandPalette.svelte` using `SvelteRenderer` + tippy.js
+- Adapt `default-commands.ts` with tabler icons
+- Implement keyboard navigation (↑/↓/Enter/→ for sub-commands)
+- **Verify**: Type `/` → palette with all blocks, keyboard nav works
+
+### Phase 6: Render Package
+- Build pure TS JSON → HTML walker (no React dependency)
+- Map each TipTap node type to an HTML rendering function
+- Use `juice` for CSS inlining
+- Theme support via shared types
+- **Verify**: `bun test` with JSON fixtures from maily.to test suite
+
+### Phase 7: Integration
+- Wire editor into SvelteKit app (compose/template page)
+- [onUpdate](file:///Users/__deesh_reddy__/projects/personal_git/python_builds/unsend/maily.to/packages/core/src/editor/extensions/slash-command/slash-command-view.tsx#297-308) callback → save JSON via API
+- Render HTML for email sending
+- **Verify**: Full end-to-end flow
+
+---
+
+## Verification Plan
+
+### Automated Tests
+```bash
+cd packages/editor && bun test
+```
+- Unit tests for each TipTap extension (loads without errors, commands work)
+- Render parity tests using maily.to's JSON fixtures
+
+### Browser-based Verification (via `packages/editor/example/`)
+- Phase 1: Run `cd packages/editor/example && bun run dev`, verify editor renders
+- Phase 3: Insert blocks via `/`, verify interactive node views
+- Phase 4: Select text → bubble menu; click nodes → node menus
+- Phase 5: Full slash command palette with keyboard navigation
+
+### Manual Verification
+After each phase, review the editor in the example app and compare with [maily.to playground](https://maily.to/playground).

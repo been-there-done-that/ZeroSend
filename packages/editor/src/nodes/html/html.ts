@@ -1,9 +1,11 @@
 import { updateAttributes } from '../../utils/update-attribute';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import { SvelteNodeViewRenderer } from 'svelte-tiptap';
 import { TextSelection } from '@tiptap/pm/state';
 import html from 'highlight.js/lib/languages/xml';
 import { createLowlight, common } from 'lowlight';
 import { DEFAULT_SECTION_SHOW_IF_KEY } from '../section/section';
+import HtmlView from './HtmlView.svelte';
 
 const lowlight = createLowlight(common);
 lowlight.register('html', html);
@@ -65,7 +67,9 @@ export const HTMLCodeBlockExtension = CodeBlockLowlight.extend({
     };
   },
 
-  // TODO: Phase 3 — addNodeView() with SvelteNodeViewRenderer
+  addNodeView() {
+    return SvelteNodeViewRenderer(HtmlView);
+  },
 
   addCommands() {
     return {

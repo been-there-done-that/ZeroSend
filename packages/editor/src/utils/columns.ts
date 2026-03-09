@@ -1,5 +1,5 @@
 import { Editor } from '@tiptap/core';
-import { Fragment, Node } from '@tiptap/pm/model';
+import { Fragment, type Node } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { v4 as uuidv4 } from 'uuid';
 import { findParentNode } from '@tiptap/core';

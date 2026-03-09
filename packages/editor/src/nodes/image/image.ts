@@ -1,5 +1,7 @@
 import TiptapImage from '@tiptap/extension-image';
+import { SvelteNodeViewRenderer } from 'svelte-tiptap';
 import { DEFAULT_SECTION_SHOW_IF_KEY } from '../section/section';
+import ImageView from './ImageView.svelte';
 
 const DEFAULT_IMAGE_BORDER_RADIUS = 0;
 
@@ -162,5 +164,7 @@ export const ImageExtension = TiptapImage.extend({
       },
     };
   },
-  // TODO: Phase 3 — addNodeView() with SvelteNodeViewRenderer
+  addNodeView() {
+    return SvelteNodeViewRenderer(ImageView);
+  },
 });

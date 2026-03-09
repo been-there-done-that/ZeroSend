@@ -1,4 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { SvelteNodeViewRenderer } from 'svelte-tiptap';
+import LinkCardView from '../nodes/LinkCardView.svelte';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -80,5 +82,7 @@ export const LinkCardExtension = Node.create({
     };
   },
 
-  // TODO: Phase 3 — addNodeView() with SvelteNodeViewRenderer
+  addNodeView() {
+    return SvelteNodeViewRenderer(LinkCardView);
+  },
 });

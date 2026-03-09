@@ -1,80 +1,53 @@
-import {
-  getVariableOptions,
-  useVariableOptions,
-} from '@/editor/utils/node-options';
-import { processVariables } from '@/editor/utils/variable';
-import { ReactRenderer } from '@tiptap/react';
-import { SuggestionOptions } from '@tiptap/suggestion';
-import { forwardRef, useImperativeHandle, useRef } from 'react';
-import tippy, { GetReferenceClientRect } from 'tippy.js';
-import {
-  DEFAULT_VARIABLE_TRIGGER_CHAR,
-  Variable as VariableType,
-} from './variable';
-import { VariableSuggestionsPopoverRef } from './variable-suggestions-popover';
+import { getVariableOptions } from '../../utils/node-options';
+import { processVariables } from '../../utils/variable';
+import type { SuggestionOptions } from '@tiptap/suggestion';
+import tippy, { type GetReferenceClientRect, type Instance } from 'tippy.js';
+import { DEFAULT_VARIABLE_TRIGGER_CHAR, type Variable } from './variable';
 
-export type VariableListProps = {
-  command: (params: {
-    id: string;
-    required: boolean;
-    hideDefaultValue: boolean;
-    label?: string;
-  }) => void;
-  items: VariableType[];
-} & SuggestionOptions;
+function renderVariableMenu(options: {
+  element: HTMLDivElement;
+  items: Variable[];
+  selectedIndex: number;
+  onSelect: (item: Variable) => void;
+  onHover: (index: number) => void;
+}) {
+  const { element, items, selectedIndex, onSelect, onHover } = options;
+  element.replaceChildren();
 
-export const VariableList = forwardRef((props: VariableListProps, ref) => {
-  const { items = [], editor } = props;
+  const heading = document.createElement('div');
+  heading.className = 'zerosend-variable-heading';
+  heading.textContent = 'Variables';
+  element.append(heading);
 
-  const popoverRef = useRef<VariableSuggestionsPopoverRef>(null);
-  const VariableSuggestionPopoverComponent =
-    useVariableOptions(editor)?.variableSuggestionsPopover;
+  const list = document.createElement('div');
+  list.className = 'zerosend-variable-list';
 
-  useImperativeHandle(ref, () => ({
-    onKeyDown: ({ event }: { event: KeyboardEvent }) => {
-      if (!popoverRef.current) {
-        return false;
-      }
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'zerosend-variable-empty';
+    empty.textContent = 'No result';
+    list.append(empty);
+  }
 
-      const { moveUp, moveDown, select } = popoverRef.current || {};
-      if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        moveUp();
-        return true;
-      }
+  items.forEach((item, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'zerosend-variable-item';
+    if (index === selectedIndex) {
+      button.classList.add('active');
+    }
+    button.textContent = item.label || item.name;
+    button.onmouseenter = () => onHover(index);
+    button.onclick = () => onSelect(item);
+    list.append(button);
+  });
 
-      if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        moveDown();
-        return true;
-      }
+  const footer = document.createElement('div');
+  footer.className = 'zerosend-variable-footer';
+  footer.textContent = 'Up/Down to navigate, Enter to insert';
 
-      if (event.key === 'Enter') {
-        select();
-        return true;
-      }
-
-      return false;
-    },
-  }));
-
-  return (
-    <VariableSuggestionPopoverComponent
-      items={items}
-      onSelectItem={(value) => {
-        props.command({
-          id: value.name,
-          required: value.required ?? true,
-          hideDefaultValue: value?.hideDefaultValue ?? false,
-          label: value?.label,
-        });
-      }}
-      ref={popoverRef}
-    />
-  );
-});
-
-VariableList.displayName = 'VariableList';
+  element.append(list, footer);
+}
 
 export function getVariableSuggestions(
   char: string = DEFAULT_VARIABLE_TRIGGER_CHAR
@@ -92,15 +65,41 @@ export function getVariableSuggestions(
     },
 
     render: () => {
-      let component: ReactRenderer<any>;
-      let popup: InstanceType<any> | null = null;
+      const element = document.createElement('div');
+      element.className = 'zerosend-variable-menu';
+      let popup: Instance[] | null = null;
+      let selectedIndex = 0;
+      let currentProps: any;
+      let currentItems: Variable[] = [];
+
+      const renderCurrent = (items: Variable[]) => {
+        renderVariableMenu({
+          element,
+          items,
+          selectedIndex,
+          onSelect: selectItem,
+          onHover: (index) => {
+            selectedIndex = index;
+            renderCurrent(items);
+          },
+        });
+      };
+
+      const selectItem = (item: Variable) => {
+        currentProps?.command({
+          id: item.name,
+          required: item.required ?? true,
+          hideDefaultValue: item.hideDefaultValue ?? false,
+          label: item.label,
+        });
+      };
 
       return {
         onStart: (props) => {
-          component = new ReactRenderer(VariableList, {
-            props,
-            editor: props.editor,
-          });
+          currentProps = props;
+          currentItems = props.items;
+          selectedIndex = 0;
+          renderCurrent(currentItems);
 
           if (!props.clientRect) {
             return;
@@ -109,16 +108,20 @@ export function getVariableSuggestions(
           popup = tippy('body', {
             getReferenceClientRect: props.clientRect as GetReferenceClientRect,
             appendTo: () => document.body,
-            content: component.element,
+            content: element,
             showOnCreate: true,
             interactive: true,
             trigger: 'manual',
             placement: 'bottom-start',
+            maxWidth: 'none',
           });
         },
 
         onUpdate(props) {
-          component.updateProps(props);
+          currentProps = props;
+          currentItems = props.items;
+          selectedIndex = 0;
+          renderCurrent(currentItems);
 
           if (!props.clientRect) {
             return;
@@ -130,21 +133,50 @@ export function getVariableSuggestions(
         },
 
         onKeyDown(props) {
+          currentProps = props;
           if (props.event.key === 'Escape') {
             popup?.[0].hide();
             return true;
           }
 
-          return component.ref?.onKeyDown(props);
+          if (!currentItems.length) {
+            return false;
+          }
+
+          if (props.event.key === 'ArrowUp') {
+            props.event.preventDefault();
+            selectedIndex =
+              (selectedIndex + currentItems.length - 1) % currentItems.length;
+            renderCurrent(currentItems);
+            return true;
+          }
+
+          if (props.event.key === 'ArrowDown') {
+            props.event.preventDefault();
+            selectedIndex = (selectedIndex + 1) % currentItems.length;
+            renderCurrent(currentItems);
+            return true;
+          }
+
+          if (props.event.key === 'Enter') {
+            props.event.preventDefault();
+            const item = currentItems[selectedIndex];
+            if (!item) {
+              return false;
+            }
+            selectItem(item);
+            return true;
+          }
+
+          return false;
         },
 
         onExit() {
-          if (!popup || !popup?.[0] || !component) {
+          if (!popup || !popup?.[0]) {
             return;
           }
 
           popup?.[0].destroy();
-          component.destroy();
         },
       };
     },

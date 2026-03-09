@@ -5,3 +5,4 @@ export { setEditorContext, getEditorContext, type EditorContext } from './contex
 export * from './extensions/index';
 export * from './blocks/types';
 export * from './shared';
+export * from './render';

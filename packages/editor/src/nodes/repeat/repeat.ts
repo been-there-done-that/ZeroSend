@@ -1,6 +1,8 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { SvelteNodeViewRenderer } from 'svelte-tiptap';
 import { updateAttributes } from '../../utils/update-attribute';
 import { DEFAULT_SECTION_SHOW_IF_KEY } from '../section/section';
+import RepeatView from './RepeatView.svelte';
 
 type RepeatAttributes = {
   each: string;
@@ -102,5 +104,7 @@ export const RepeatExtension = Node.create({
     };
   },
 
-  // TODO: Phase 3 — addNodeView() with SvelteNodeViewRenderer
+  addNodeView() {
+    return SvelteNodeViewRenderer(RepeatView);
+  },
 });

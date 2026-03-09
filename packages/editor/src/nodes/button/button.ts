@@ -1,7 +1,9 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { SvelteNodeViewRenderer } from 'svelte-tiptap';
 import { updateAttributes } from '../../utils/update-attribute';
 import { DEFAULT_SECTION_SHOW_IF_KEY } from '../section/section';
 import { type AllowedLogoAlignment } from '../logo/logo';
+import ButtonView from './ButtonView.svelte';
 
 export const DEFAULT_BUTTON_ALIGNMENT: AllowedLogoAlignment = 'left';
 export const DEFAULT_BUTTON_VARIANT: AllowedButtonVariant = 'filled';
@@ -215,5 +217,7 @@ export const ButtonExtension = Node.create({
     };
   },
 
-  // TODO: Phase 3 — addNodeView() with SvelteNodeViewRenderer
+  addNodeView() {
+    return SvelteNodeViewRenderer(ButtonView);
+  },
 });
