@@ -1,129 +1,225 @@
 <script lang="ts">
   import type { Editor } from '@tiptap/core';
+  import {
+    Bold,
+    Italic,
+    Underline,
+    Strikethrough,
+    Link,
+    Paragraph,
+    H1,
+    H2,
+    BulletList,
+    OrderedList,
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
+    Type,
+  } from '../icons';
 
   interface Props {
     editor: Editor;
+    txVersion: number;
   }
 
-  let { editor }: Props = $props();
+  let { editor, txVersion }: Props = $props();
 
-  function setLink() {
+  let isBoldActive = $derived.by(() => { void txVersion; return editor.isActive('bold'); });
+  let isItalicActive = $derived.by(() => { void txVersion; return editor.isActive('italic'); });
+  let isUnderlineActive = $derived.by(() => { void txVersion; return editor.isActive('underline'); });
+  let isStrikeActive = $derived.by(() => { void txVersion; return editor.isActive('strike'); });
+  let isLinkActive = $derived.by(() => { void txVersion; return editor.isActive('link'); });
+  let isParagraphActive = $derived.by(() => { void txVersion; return editor.isActive('paragraph'); });
+  let isH1Active = $derived.by(() => { void txVersion; return editor.isActive('heading', { level: 1 }); });
+  let isH2Active = $derived.by(() => { void txVersion; return editor.isActive('heading', { level: 2 }); });
+  let isBulletActive = $derived.by(() => { void txVersion; return editor.isActive('bulletList'); });
+  let isOrderedActive = $derived.by(() => { void txVersion; return editor.isActive('orderedList'); });
+  let isAlignLeft = $derived.by(() => { void txVersion; return editor.isActive({ textAlign: 'left' }); });
+  let isAlignCenter = $derived.by(() => { void txVersion; return editor.isActive({ textAlign: 'center' }); });
+  let isAlignRight = $derived.by(() => { void txVersion; return editor.isActive({ textAlign: 'right' }); });
+
+  let showLinkInput = $state(false);
+  let linkUrl = $state('');
+  let textColor = $state('#000000');
+
+  function toggleLinkInput() {
+    if (showLinkInput) {
+      showLinkInput = false;
+      linkUrl = '';
+      return;
+    }
     const previous = editor.getAttributes('link').href ?? '';
-    const href = window.prompt('Link URL', previous);
+    linkUrl = previous;
+    showLinkInput = true;
+  }
 
-    if (href === null) {
-      return;
-    }
-
-    if (!href) {
+  function applyLink() {
+    if (!linkUrl) {
       editor.chain().focus().unsetLink().run();
-      return;
+    } else {
+      editor.chain().focus().extendMarkRange('link').setLink({ href: linkUrl }).run();
     }
+    showLinkInput = false;
+    linkUrl = '';
+  }
 
-    editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+  function removeLink() {
+    editor.chain().focus().unsetLink().run();
+    showLinkInput = false;
+    linkUrl = '';
+  }
+
+  function handleColorChange(event: Event) {
+    const target = event.target as HTMLInputElement;
+    textColor = target.value;
+    editor.chain().focus().setColor(textColor).run();
   }
 </script>
 
 <div class="zerosend-toolbar" contenteditable="false">
   <div class="zerosend-toolbar-group">
     <button
-      class:active={editor.isActive('bold')}
-      class="zerosend-toolbar-button"
+      class:active={isBoldActive}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Bold"
       onclick={() => editor.chain().focus().toggleBold().run()}
     >
-      Bold
+      {@html Bold}
     </button>
     <button
-      class:active={editor.isActive('italic')}
-      class="zerosend-toolbar-button"
+      class:active={isItalicActive}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Italic"
       onclick={() => editor.chain().focus().toggleItalic().run()}
     >
-      Italic
+      {@html Italic}
     </button>
     <button
-      class:active={editor.isActive('underline')}
-      class="zerosend-toolbar-button"
+      class:active={isUnderlineActive}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Underline"
       onclick={() => editor.chain().focus().toggleUnderline().run()}
     >
-      Underline
+      {@html Underline}
     </button>
     <button
-      class:active={editor.isActive('link')}
-      class="zerosend-toolbar-button"
+      class:active={isStrikeActive}
+      class="zerosend-toolbar-button icon-only"
       type="button"
-      onclick={setLink}
+      title="Strikethrough"
+      onclick={() => editor.chain().focus().toggleStrike().run()}
     >
-      Link
+      {@html Strikethrough}
     </button>
+    <button
+      class:active={isLinkActive}
+      class="zerosend-toolbar-button icon-only"
+      type="button"
+      title="Link"
+      onclick={toggleLinkInput}
+    >
+      {@html Link}
+    </button>
+    <input
+      type="color"
+      class="zerosend-color-swatch"
+      title="Text color"
+      value={textColor}
+      oninput={handleColorChange}
+    />
   </div>
 
   <div class="zerosend-toolbar-group">
     <button
-      class:active={editor.isActive('paragraph')}
-      class="zerosend-toolbar-button"
+      class:active={isParagraphActive}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Paragraph"
       onclick={() => editor.chain().focus().setParagraph().run()}
     >
-      P
+      {@html Paragraph}
     </button>
     <button
-      class:active={editor.isActive('heading', { level: 1 })}
-      class="zerosend-toolbar-button"
+      class:active={isH1Active}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Heading 1"
       onclick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
     >
-      H1
+      {@html H1}
     </button>
     <button
-      class:active={editor.isActive('heading', { level: 2 })}
-      class="zerosend-toolbar-button"
+      class:active={isH2Active}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Heading 2"
       onclick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
     >
-      H2
+      {@html H2}
     </button>
     <button
-      class:active={editor.isActive('bulletList')}
-      class="zerosend-toolbar-button"
+      class:active={isBulletActive}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Bullet List"
       onclick={() => editor.chain().focus().toggleBulletList().run()}
     >
-      Bullets
+      {@html BulletList}
     </button>
     <button
-      class:active={editor.isActive('orderedList')}
-      class="zerosend-toolbar-button"
+      class:active={isOrderedActive}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Ordered List"
       onclick={() => editor.chain().focus().toggleOrderedList().run()}
     >
-      Numbers
+      {@html OrderedList}
     </button>
   </div>
 
   <div class="zerosend-toolbar-group">
     <button
-      class="zerosend-toolbar-button"
+      class:active={isAlignLeft}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Align Left"
       onclick={() => editor.chain().focus().setTextAlign('left').run()}
     >
-      Left
+      {@html AlignLeft}
     </button>
     <button
-      class="zerosend-toolbar-button"
+      class:active={isAlignCenter}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Align Center"
       onclick={() => editor.chain().focus().setTextAlign('center').run()}
     >
-      Center
+      {@html AlignCenter}
     </button>
     <button
-      class="zerosend-toolbar-button"
+      class:active={isAlignRight}
+      class="zerosend-toolbar-button icon-only"
       type="button"
+      title="Align Right"
       onclick={() => editor.chain().focus().setTextAlign('right').run()}
     >
-      Right
+      {@html AlignRight}
     </button>
   </div>
- </div>
+
+  {#if showLinkInput}
+    <div class="zerosend-link-popover">
+      <input
+        type="url"
+        placeholder="https://example.com"
+        bind:value={linkUrl}
+        onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') applyLink(); }}
+      />
+      <button type="button" onclick={applyLink}>Apply</button>
+      <button type="button" onclick={removeLink}>Remove</button>
+    </div>
+  {/if}
+</div>

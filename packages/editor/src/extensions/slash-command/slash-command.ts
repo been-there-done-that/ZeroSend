@@ -50,11 +50,15 @@ function renderSlashCommandMenu(options: {
   const list = document.createElement('div');
   list.className = 'zerosend-command-list';
 
+  const showGroupHeaders = groups.length > 1;
+
   groups.forEach((group, groupIndex) => {
-    const heading = document.createElement('div');
-    heading.className = 'zerosend-command-group';
-    heading.textContent = group.title;
-    list.append(heading);
+    if (showGroupHeaders) {
+      const heading = document.createElement('div');
+      heading.className = 'zerosend-command-group';
+      heading.textContent = group.title;
+      list.append(heading);
+    }
 
     group.commands.forEach((item, commandIndex) => {
       const button = document.createElement('button');
@@ -75,13 +79,11 @@ function renderSlashCommandMenu(options: {
       title.textContent = item.title;
       textWrap.append(title);
 
-      if (item.description) {
-        const description = document.createElement('small');
-        description.textContent = item.description;
-        textWrap.append(description);
-      }
-
       button.append(textWrap);
+
+      if (item.description) {
+        button.title = item.description;
+      }
 
       if (isSubCommand(item)) {
         const chevron = document.createElement('span');
@@ -100,11 +102,7 @@ function renderSlashCommandMenu(options: {
     });
   });
 
-  const footer = document.createElement('div');
-  footer.className = 'zerosend-command-footer';
-  footer.textContent = 'Up/Down to navigate, Enter to select';
-
-  element.append(list, footer);
+  element.append(list);
 }
 
 export function getSlashCommandSuggestions(

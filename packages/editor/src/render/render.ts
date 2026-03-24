@@ -5,11 +5,13 @@ import {
   DEFAULT_RENDERER_THEME,
   type RendererThemeOptions,
 } from '../shared/theme';
+import { fontStyle } from '../shared/font';
 
 export interface RenderOptions {
   bodyClassName?: string;
   title?: string;
   theme?: RendererThemeOptions;
+  preheader?: string;
 }
 
 type RenderContext = {
@@ -96,6 +98,17 @@ function renderTextNode(node: JSONContent, context: RenderContext): string {
     if (mark.type === 'bold') output = `<strong>${output}</strong>`;
     if (mark.type === 'italic') output = `<em>${output}</em>`;
     if (mark.type === 'underline') output = `<u>${output}</u>`;
+    if (mark.type === 'strike') output = `<s>${output}</s>`;
+    if (mark.type === 'code')
+      output = `<code style="${css({
+        background: '#f1f5f9',
+        padding: '2px 6px',
+        borderRadius: '4px',
+        fontSize: '0.875em',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      })}">${output}</code>`;
+    if (mark.type === 'textStyle' && mark.attrs?.color)
+      output = `<span style="color:${escapeAttribute(mark.attrs.color)}">${output}</span>`;
     if (mark.type === 'link') {
       output = `<a href="${escapeAttribute(
         mark.attrs?.href ?? ''
@@ -196,13 +209,13 @@ function renderColumns(node: JSONContent, context: RenderContext): string {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="${css({
     marginBottom: '16px',
     borderCollapse: 'collapse',
-  })}"><tr>${children
+  })}"><tr class="zs-row">${children
     .map((child, index) => {
       const width = child.attrs?.width && child.attrs.width !== 'auto'
         ? `${escapeAttribute(child.attrs.width)}%`
         : `${(100 / Math.max(children.length, 1)).toFixed(2)}%`;
       const isLast = index === children.length - 1;
-      return `<td valign="${escapeAttribute(
+      return `<td class="zs-col" valign="${escapeAttribute(
         child.attrs?.verticalAlign === 'middle'
           ? 'middle'
           : child.attrs?.verticalAlign === 'bottom'
@@ -217,7 +230,10 @@ function renderColumns(node: JSONContent, context: RenderContext): string {
 }
 
 function renderSection(node: JSONContent, context: RenderContext): string {
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="${css({
+  const showIfAttr = node.attrs?.showIfKey
+    ? ` data-show-if-key="${escapeAttribute(node.attrs.showIfKey)}"`
+    : '';
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"${showIfAttr} style="${css({
     marginTop: `${node.attrs?.marginTop ?? 0}px`,
     marginRight: `${node.attrs?.marginRight ?? 0}px`,
     marginBottom: `${node.attrs?.marginBottom ?? 16}px`,
@@ -276,6 +292,7 @@ function renderNode(node: JSONContent, context: RenderContext): string {
         color: context.theme.colors?.paragraph,
         fontSize: context.theme.fontSize?.paragraph?.size,
         lineHeight: context.theme.fontSize?.paragraph?.lineHeight,
+        textAlign: node.attrs?.textAlign,
       })}">${renderChildren(node, context) || '<br />'}</p>`;
     case 'heading': {
       const level = Math.min(Math.max(Number(node.attrs?.level ?? 1), 1), 3);
@@ -286,6 +303,7 @@ function renderNode(node: JSONContent, context: RenderContext): string {
         fontSize: sizes[level as 1 | 2 | 3],
         lineHeight: '1.12',
         fontWeight: '700',
+        textAlign: node.attrs?.textAlign,
       })}">${renderChildren(node, context)}</h${level}>`;
     }
     case 'bulletList':
@@ -337,11 +355,15 @@ function renderNode(node: JSONContent, context: RenderContext): string {
       return renderColumns(node, context);
     case 'column':
       return renderChildren(node, context);
-    case 'repeat':
-      return `<div data-repeat="${escapeAttribute(node.attrs?.each ?? 'items')}">${renderChildren(
+    case 'repeat': {
+      const repeatShowIf = node.attrs?.showIfKey
+        ? ` data-show-if-key="${escapeAttribute(node.attrs.showIfKey)}"`
+        : '';
+      return `<div data-repeat="${escapeAttribute(node.attrs?.each ?? 'items')}"${repeatShowIf}>${renderChildren(
         node,
         context
       )}</div>`;
+    }
     case 'footer':
       return `<small style="${css({
         display: 'block',
@@ -349,6 +371,7 @@ function renderNode(node: JSONContent, context: RenderContext): string {
         color: context.theme.colors?.footer,
         fontSize: context.theme.fontSize?.footer?.size,
         lineHeight: context.theme.fontSize?.footer?.lineHeight,
+        textAlign: node.attrs?.textAlign,
       })}">${renderChildren(node, context)}</small>`;
     case 'linkCard':
       return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="${css({
@@ -369,10 +392,15 @@ function renderNode(node: JSONContent, context: RenderContext): string {
       })}">${escapeHtml(String(node.attrs?.description ?? ''))}</p></td></tr></table>`;
     case 'htmlCodeBlock':
       return renderHtmlCodeBlock(node);
-    case 'variable':
-      return `{{${escapeHtml(
+    case 'variable': {
+      const varLabel = escapeHtml(
         String(node.attrs?.label ?? node.attrs?.id ?? 'variable')
-      )}}}`;
+      );
+      const varFallback = node.attrs?.fallback
+        ? `,fallback=${escapeHtml(String(node.attrs.fallback))}`
+        : '';
+      return `{{${varLabel}${varFallback}}}`;
+    }
     default:
       return renderChildren(node, context);
   }
@@ -403,7 +431,14 @@ export function renderJsonToHtml(
     ? `'${theme.font.fontFamily}', ${theme.font.fallbackFontFamily}`
     : 'sans-serif';
 
-  return `<!doctype html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${title}</title></head><body${bodyClassName} style="${css({
+  const webFontCss = theme.font?.webFont ? fontStyle(theme.font) : '';
+  const preheaderBlock = options.preheader
+    ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escapeHtml(options.preheader)}${'&#847; '.repeat(40)}</div>`
+    : '';
+
+  const styleBlock = `<style>${webFontCss}@media (max-width: 425px){.zs-row{display:block !important;width:100% !important;}.zs-col{display:block !important;width:100% !important;padding-right:0 !important;}img{max-width:100% !important;height:auto !important;}h1{font-size:32px !important;}h2{font-size:26px !important;}h3{font-size:22px !important;}.zs-btn{display:block !important;width:100% !important;text-align:center !important;}}</style>`;
+
+  return `<!doctype html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="x-apple-disable-message-reformatting" /><meta name="format-detection" content="telephone=no,address=no,email=no,date=no,url=no" /><title>${title}</title>${styleBlock}</head><body${bodyClassName} style="${css({
     margin: '0',
     backgroundColor: theme.body?.backgroundColor ?? '#ffffff',
     paddingTop: theme.body?.paddingTop ?? '0',
@@ -425,5 +460,5 @@ export function renderJsonToHtml(
     paddingRight: theme.container?.paddingRight ?? '8px',
     paddingBottom: theme.container?.paddingBottom ?? '8px',
     paddingLeft: theme.container?.paddingLeft ?? '8px',
-  })}">${body}</td></tr></table></td></tr></table></body></html>`;
+  })}">${body}</td></tr></table></td></tr></table>${preheaderBlock}</body></html>`;
 }

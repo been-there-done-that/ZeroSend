@@ -26,9 +26,11 @@
     contentHtml?: string;
     onUpdate?: (editor: TiptapEditor) => void;
     onCreate?: (editor: TiptapEditor) => void;
+    onEditorReady?: (editor: TiptapEditor) => void;
     extensions?: AnyExtension[];
     editable?: boolean;
     autofocus?: FocusPosition;
+    showToolbar?: boolean;
     class?: string;
     placeholderUrl?: string;
     variables?: Variables;
@@ -39,9 +41,11 @@
     contentHtml,
     onUpdate,
     onCreate,
+    onEditorReady,
     extensions = [],
     editable = true,
     autofocus = 'end',
+    showToolbar = true,
     class: className = '',
     placeholderUrl = '',
     variables = [],
@@ -49,6 +53,7 @@
 
   let editorElement: HTMLDivElement;
   let editor: TiptapEditor | null = $state(null);
+  let txVersion = $state(0);
 
   setEditorContext({
     get placeholderUrl() {
@@ -95,19 +100,20 @@
       autofocus,
       editorProps: {
         attributes: {
-          class: `prose w-full focus:outline-none ${className}`,
+          class: `zerosend-prose ${className}`,
           spellcheck: 'false',
         },
       },
       onCreate: ({ editor: e }) => {
         onCreate?.(e);
+        onEditorReady?.(e);
       },
       onUpdate: ({ editor: e }) => {
         onUpdate?.(e);
       },
       onTransaction: () => {
-        // Force Svelte reactivity on editor state changes
-        editor = editor;
+        // Increment counter to trigger Svelte 5 reactivity for derived active states
+        txVersion += 1;
       },
     });
   });
@@ -119,8 +125,10 @@
 
 <div class="zerosend-editor">
   {#if editor}
-    <EditorMenuBar {editor} />
-    <TextBubbleMenu {editor} />
+    {#if showToolbar}
+      <EditorMenuBar {editor} {txVersion} />
+    {/if}
+    <TextBubbleMenu {editor} {txVersion} />
     <ImageBubbleMenu {editor} />
     <RepeatBubbleMenu {editor} />
     <SectionBubbleMenu {editor} />
@@ -129,7 +137,7 @@
     <NodeBubbleMenu {editor} />
   {/if}
   <div
-    class="mt-4 rounded border border-gray-200 bg-white p-4"
+    class="zerosend-editor-container"
     bind:this={editorElement}
   ></div>
 </div>

@@ -1,93 +1,72 @@
 <script lang="ts">
-  import { Editor, renderJsonToHtml } from '@zerosend/editor';
-  import type { JSONContent } from '@tiptap/core';
+  import { onDestroy } from 'svelte';
+  import { Editor } from '@zerosend/editor';
+  import type { Editor as TiptapEditor, JSONContent } from '@tiptap/core';
+  import { createEditorState, variables, initialContent, fontOptions } from '$lib/editor-state.svelte';
+  import TextPanel from '$lib/sidebar/TextPanel.svelte';
+  import ButtonPanel from '$lib/sidebar/ButtonPanel.svelte';
+  import ImagePanel from '$lib/sidebar/ImagePanel.svelte';
+  import SectionPanel from '$lib/sidebar/SectionPanel.svelte';
+  import ColumnsPanel from '$lib/sidebar/ColumnsPanel.svelte';
+  import SpacerPanel from '$lib/sidebar/SpacerPanel.svelte';
+  import RepeatPanel from '$lib/sidebar/RepeatPanel.svelte';
+  import ThemePanel from '$lib/sidebar/ThemePanel.svelte';
 
-  const variables = [
-    { name: 'firstName', label: 'First Name' },
-    { name: 'company', label: 'Company' },
-    { name: 'ctaUrl', label: 'CTA URL' },
-    { name: 'items', label: 'Items' },
-    { name: 'preheader', label: 'Preheader' },
-  ];
+  const es = createEditorState();
 
-  const initialContent: JSONContent = {
-    type: 'doc',
-    content: [
-      {
-        type: 'heading',
-        attrs: { level: 1 },
-        content: [{ type: 'text', text: 'Discover ZeroSend' }],
-      },
-      {
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Craft transactional and lifecycle emails with a block editor that feels closer to Maily. Type / for blocks or @ for variables.' },
-        ],
-      },
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: 'Try inserting a button or an image below.' }],
-      },
-      {
-        type: 'button',
-        attrs: {
-          text: 'Try ZeroSend Now',
-          url: '@ctaUrl',
-          isUrlVariable: true,
-          alignment: 'left',
-          variant: 'filled',
-          borderRadius: 'round',
-          buttonColor: '#111827',
-          textColor: '#ffffff',
-          paddingTop: 14,
-          paddingRight: 40,
-          paddingBottom: 14,
-          paddingLeft: 40,
-        },
-      },
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: '' }],
-      },
-    ],
-  };
+  let tiptap: TiptapEditor | null = $state(null);
+  let sidebarTx = $state(0);
+  let unsubscribe: (() => void) | null = null;
+  let mobilePreview = $state(false);
 
-  let jsonOutput = $state('');
-  let renderedHtml = $state(renderJsonToHtml(initialContent));
-  let previewMode = $state<'design' | 'preview' | 'split'>('split');
-  let copyState = $state<'idle' | 'copied' | 'error'>('idle');
-
-  function handleUpdate(editor: any) {
-    const nextJson = editor.getJSON();
-    jsonOutput = JSON.stringify(nextJson, null, 2);
-    renderedHtml = renderJsonToHtml(nextJson, {
-      title: 'ZeroSend launch update',
-    });
+  function handleEditorReady(editor: TiptapEditor) {
+    tiptap = editor;
+    const handler = () => { sidebarTx += 1; };
+    editor.on('transaction', handler);
+    unsubscribe = () => editor.off('transaction', handler);
   }
 
-  async function copyHtml() {
-    try {
-      await navigator.clipboard.writeText(renderedHtml);
-      copyState = 'copied';
-      setTimeout(() => {
-        copyState = 'idle';
-      }, 1500);
-    } catch {
-      copyState = 'error';
-      setTimeout(() => {
-        copyState = 'idle';
-      }, 1500);
-    }
-  }
+  onDestroy(() => { unsubscribe?.(); });
 
-  function downloadHtml() {
-    const blob = new Blob([renderedHtml], { type: 'text/html;charset=utf-8' });
+  let activePanel = $derived.by(() => {
+    void sidebarTx;
+    if (!tiptap) return 'text';
+    if (tiptap.isActive('button')) return 'button';
+    if (tiptap.isActive('image')) return 'image';
+    if (tiptap.isActive('logo')) return 'logo';
+    if (tiptap.isActive('section')) return 'section';
+    if (tiptap.isActive('columns')) return 'columns';
+    if (tiptap.isActive('spacer')) return 'spacer';
+    if (tiptap.isActive('repeat')) return 'repeat';
+    return 'text';
+  });
+
+  function saveTemplate() {
+    if (!tiptap) return;
+    const json = tiptap.getJSON();
+    const data = JSON.stringify(json, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'zerosend-email.html';
-    anchor.click();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'zerosend-template.json';
+    a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function loadTemplate() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file || !tiptap) return;
+      const text = await file.text();
+      const json = JSON.parse(text) as JSONContent;
+      tiptap.commands.setContent(json);
+      es.lastJson = json;
+    };
+    input.click();
   }
 </script>
 
@@ -96,350 +75,576 @@
 </svelte:head>
 
 <div class="shell">
-  <aside class="panel left-rail">
-    <div class="rail-top">
-      <a class="back-link" href="/">Back</a>
-      <span class="brand">ZeroSend</span>
+  <header class="topbar">
+    <span class="brand">ZeroSend</span>
+    <div class="preview-field">
+      <span class="preview-label">Preview Text</span>
+      <input class="preview-input" placeholder="This is the text that shows up in email notifications" bind:value={es.preheader} />
     </div>
-
-    <section class="rail-section">
-      <h2>Variables</h2>
-      <p>Define merge fields that appear when you type <code>@</code>.</p>
-
-      <div class="variable-list">
-        {#each variables as variable}
-          <div class="variable-pill">{variable.label}</div>
-        {/each}
-      </div>
-    </section>
-
-    <section class="rail-section">
-      <h2>Components</h2>
-      <p>Type <code>/</code> inside the canvas to open the command palette.</p>
-    </section>
-  </aside>
-
-  <main class="workspace">
-    <div class="workspace-header">
-      <div class="header-fields">
-        <div class="field-group">
-          <label for="subject">Subject</label>
-          <input id="subject" value="ZeroSend launch update" />
-        </div>
-        <div class="field-group">
-          <label for="preheader">Preheader</label>
-          <input id="preheader" placeholder="Your email preheader" value="@preheader" />
-        </div>
-      </div>
-      <div class="toolbar-strip">
-        <button type="button" class:active={previewMode === 'design'} onclick={() => (previewMode = 'design')}>Design</button>
-        <button type="button" class:active={previewMode === 'split'} onclick={() => (previewMode = 'split')}>Split</button>
-        <button type="button" class:active={previewMode === 'preview'} onclick={() => (previewMode = 'preview')}>Preview</button>
-        <button type="button" onclick={copyHtml}>
-          {copyState === 'copied' ? 'Copied' : copyState === 'error' ? 'Failed' : 'Copy HTML'}
+    <div class="topbar-actions">
+      {#if tiptap}
+        <button class="action-btn icon-only" title="Undo" onclick={() => tiptap?.chain().focus().undo().run()}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         </button>
-        <button type="button" onclick={downloadHtml}>Export</button>
-      </div>
+        <button class="action-btn icon-only" title="Redo" onclick={() => tiptap?.chain().focus().redo().run()}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/></svg>
+        </button>
+        <span class="topbar-sep"></span>
+      {/if}
+      <button class="action-btn" onclick={loadTemplate}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Load
+      </button>
+      <button class="action-btn" onclick={saveTemplate}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        Save
+      </button>
+      <span class="topbar-sep"></span>
+      <button class="action-btn" onclick={es.copyHtml}>
+        {#if es.copyState === 'copied'}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Copied
+        {:else}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export HTML
+        {/if}
+      </button>
+      <button class="action-btn" class:active={es.previewMode} onclick={() => (es.previewMode = !es.previewMode)}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        Preview
+      </button>
+      <button class="action-btn action-primary" onclick={es.downloadHtml}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22 6 12 13 2 6"/></svg>
+        Test Email
+      </button>
     </div>
+  </header>
 
-    <div class="editor-stage">
-      <div class:preview-grid={previewMode === 'split'} class="preview-layout">
-        {#if previewMode !== 'preview'}
-          <div class="editor-canvas">
-            <Editor
-              contentJson={initialContent}
-              variables={variables}
-              onUpdate={handleUpdate}
-            />
-          </div>
+  <div class="workspace">
+    <main class="canvas-area">
+      <div class="email-frame">
+        <Editor
+          contentJson={initialContent}
+          variables={variables}
+          onUpdate={es.handleUpdate}
+          showToolbar={false}
+          onEditorReady={handleEditorReady}
+        />
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      {#if tiptap}
+        {#if activePanel === 'button'}
+          <ButtonPanel editor={tiptap} {sidebarTx} />
+        {:else if activePanel === 'image'}
+          <ImagePanel editor={tiptap} {sidebarTx} nodeType="image" />
+        {:else if activePanel === 'logo'}
+          <ImagePanel editor={tiptap} {sidebarTx} nodeType="logo" />
+        {:else if activePanel === 'section'}
+          <SectionPanel editor={tiptap} {sidebarTx} />
+        {:else if activePanel === 'columns'}
+          <ColumnsPanel editor={tiptap} {sidebarTx} />
+        {:else if activePanel === 'spacer'}
+          <SpacerPanel editor={tiptap} {sidebarTx} />
+        {:else if activePanel === 'repeat'}
+          <RepeatPanel editor={tiptap} {sidebarTx} />
+        {:else}
+          <TextPanel editor={tiptap} {sidebarTx} />
         {/if}
 
-        {#if previewMode !== 'design'}
-          <div class="preview-canvas">
-            <iframe title="Email Preview" srcdoc={renderedHtml}></iframe>
-          </div>
-        {/if}
-      </div>
-    </div>
-
-    <details class="debug-panel">
-      <summary>JSON Output</summary>
-      <pre>{jsonOutput}</pre>
-    </details>
-  </main>
-
-  <aside class="panel right-rail">
-    <section class="rail-section">
-      <h2>Theme</h2>
-      <p>Select a theme to apply to your template.</p>
-      <button class="rail-button" type="button">Select theme</button>
-    </section>
-
-    <section class="rail-section">
-      <h2>Typography</h2>
-      <div class="setting-row"><span>Font</span><strong>Inter</strong></div>
-      <div class="setting-row"><span>Body</span><strong>#ffffff</strong></div>
-      <div class="setting-row"><span>Radius</span><strong>8</strong></div>
-      <div class="setting-row"><span>Button</span><strong>#111827</strong></div>
-    </section>
-  </aside>
+        <div class="sidebar-divider"></div>
+        <ThemePanel {es} {fontOptions} />
+      {:else}
+        <div class="sidebar-empty">
+          <span>Loading editor...</span>
+        </div>
+      {/if}
+    </aside>
+  </div>
 </div>
+
+{#if es.previewMode}
+  <div class="preview-overlay">
+    <div class="preview-topbar">
+      <div class="preview-topbar-center">
+        <button class="action-btn" class:active={!mobilePreview} onclick={() => (mobilePreview = false)}>Desktop</button>
+        <button class="action-btn" class:active={mobilePreview} onclick={() => (mobilePreview = true)}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          Mobile
+        </button>
+      </div>
+      <button class="action-btn" onclick={() => (es.previewMode = false)}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        Close
+      </button>
+    </div>
+    <div class="preview-body">
+      <iframe title="Email Preview" class="preview-iframe" class:mobile={mobilePreview} srcdoc={es.renderedHtml}></iframe>
+    </div>
+  </div>
+{/if}
 
 <style>
   :global(body) {
     margin: 0;
-    background: #f3f5f7;
-    color: #334155;
-    font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+    background: #fafaf9;
+    color: #292524;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   }
 
   .shell {
-    min-height: 100vh;
-    display: grid;
-    grid-template-columns: 260px minmax(0, 1fr) 260px;
-    background: #f3f5f7;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
   }
 
-  .panel {
-    background: #f7f8fa;
-    border-right: 1px solid #dde3ea;
-    padding: 1rem;
-  }
-
-  .right-rail {
-    border-right: 0;
-    border-left: 1px solid #dce3ec;
-  }
-
-  .rail-top {
+  /* Top bar */
+  .topbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: 1.25rem;
+    gap: 0.75rem;
+    padding: 0 1rem;
+    height: 46px;
+    background: #fff;
+    border-bottom: 1px solid #e7e5e4;
+    flex-shrink: 0;
   }
 
   .brand {
     font-size: 0.78rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: #0f172a;
-  }
-
-  .back-link {
-    color: #64748b;
-    text-decoration: none;
-    font-size: 0.82rem;
-  }
-
-  .rail-section + .rail-section {
-    margin-top: 1.25rem;
-  }
-
-  .rail-section h2 {
-    margin: 0 0 0.5rem;
-    font-size: 0.92rem;
-    color: #0f172a;
-  }
-
-  .rail-section p {
-    margin: 0 0 1rem;
-    color: #64748b;
-    line-height: 1.45;
-    font-size: 0.84rem;
-  }
-
-  .variable-list {
-    display: grid;
-    gap: 0.45rem;
-  }
-
-  .variable-pill {
-    border: 1px solid #d8dee8;
-    border-radius: 0.45rem;
-    padding: 0.5rem 0.65rem;
-    background: #fff;
-    font-size: 0.82rem;
-  }
-
-  .workspace {
-    display: grid;
-    grid-template-rows: auto 1fr auto;
-    min-width: 0;
-  }
-
-  .workspace-header {
-    padding: 1rem 1.5rem 0.85rem;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1rem;
-    background: #f8fafb;
-    border-bottom: 1px solid #dce3ec;
-  }
-
-  .header-fields {
-    display: grid;
-    gap: 0.6rem;
-    flex: 1;
-  }
-
-  .field-group {
-    display: grid;
-    gap: 0.2rem;
-  }
-
-  .field-group label {
-    font-size: 0.76rem;
-    font-weight: 600;
-    color: #64748b;
-  }
-
-  .field-group input {
-    border: 0;
-    border-bottom: 1px solid #d6dce6;
-    background: transparent;
-    padding: 0.3rem 0;
-    font-size: 0.96rem;
-    color: #0f172a;
-    outline: none;
-  }
-
-  .toolbar-strip {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
+    color: #292524;
     flex-shrink: 0;
   }
 
-  .toolbar-strip button,
-  .rail-button {
-    border: 1px solid #d8dee8;
-    background: #fff;
-    border-radius: 0.45rem;
-    padding: 0.45rem 0.7rem;
-    font: inherit;
+  .preview-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .preview-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #a8a29e;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .preview-input {
+    flex: 1;
+    border: none;
+    background: none;
+    padding: 0.2rem 0;
     font-size: 0.82rem;
+    color: #78716c;
+    outline: none;
+    min-width: 0;
+  }
+
+  .topbar-actions {
+    display: flex;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    align-items: center;
+  }
+
+  .topbar-sep {
+    width: 1px;
+    height: 18px;
+    background: #e7e5e4;
+    flex-shrink: 0;
+  }
+
+  .action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid #e7e5e4;
+    background: #fff;
+    color: #57534e;
+    padding: 0.3rem 0.7rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 500;
     cursor: pointer;
+    transition: all 120ms;
+    white-space: nowrap;
   }
 
-  .toolbar-strip button.active {
-    background: #0f172a;
+  .action-btn.icon-only {
+    padding: 0.3rem;
+  }
+
+  .action-btn:hover {
+    border-color: #d6d3d1;
+    color: #292524;
+  }
+
+  .action-btn.active {
+    background: #292524;
+    color: #fafaf9;
+    border-color: #292524;
+  }
+
+  .action-primary {
+    background: #292524;
+    color: #fafaf9;
+    border-color: #292524;
+  }
+
+  .action-primary:hover {
+    background: #1c1917;
+    border-color: #1c1917;
     color: #fff;
-    border-color: #0f172a;
   }
 
-  .editor-stage {
-    padding: 1rem;
-    overflow: auto;
-  }
-
-  .preview-layout {
-    display: block;
-  }
-
-  .preview-layout.preview-grid {
+  /* Workspace */
+  .workspace {
     display: grid;
-    gap: 1rem;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .editor-canvas {
-    width: min(100%, 760px);
-    margin: 0 auto;
-    border-radius: 0.6rem;
-    background: #ffffff;
-    border: 1px solid #dbe2ea;
-    box-shadow: 0 8px 28px rgba(148, 163, 184, 0.1);
-    padding: 1.25rem 1.25rem 1.5rem;
-  }
-
-  .preview-canvas {
-    width: min(100%, 760px);
-    min-height: 720px;
-    margin: 0 auto;
-    border-radius: 0.6rem;
-    background: #ffffff;
-    border: 1px solid #dbe2ea;
-    box-shadow: 0 8px 28px rgba(148, 163, 184, 0.1);
+    grid-template-columns: 1fr 240px;
+    flex: 1;
     overflow: hidden;
   }
 
-  .preview-canvas iframe {
-    display: block;
-    width: 100%;
-    min-height: 720px;
-    border: 0;
-    background: #ffffff;
-  }
-
-  .debug-panel {
-    padding: 0 1rem 1rem;
-  }
-
-  .debug-panel summary {
-    cursor: pointer;
-    color: #64748b;
-    font-size: 0.8rem;
-  }
-
-  .debug-panel pre {
-    overflow: auto;
-    background: #fff;
-    border: 1px solid #dbe2ea;
-    border-radius: 0.6rem;
-    padding: 0.8rem;
-    font-size: 0.74rem;
-  }
-
-  .setting-row {
+  /* Canvas */
+  .canvas-area {
+    overflow-y: auto;
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid #e2e8f0;
-    color: #64748b;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    background: #f5f5f4;
+  }
+
+  .email-frame {
+    width: 100%;
+    max-width: 600px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    padding: 2rem;
+    min-height: 400px;
+    transition: max-width 200ms ease;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    overflow-y: auto;
+    background: #fff;
+    border-left: 1px solid #e7e5e4;
+  }
+
+  :global(.sidebar-section) {
+    padding: 0.5rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  :global(.sidebar-divider) {
+    height: 1px;
+    background: #e7e5e4;
+    margin: 0 0.75rem;
+  }
+
+  :global(.section-title) {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #a8a29e;
+    margin-bottom: 0.1rem;
+  }
+
+  .sidebar-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: #a8a29e;
     font-size: 0.82rem;
   }
 
-  .setting-row strong {
-    color: #0f172a;
+  /* Property rows */
+  :global(.prop-row) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 22px;
   }
 
-  @media (max-width: 1200px) {
-    .shell {
-      grid-template-columns: 220px minmax(0, 1fr);
-    }
-
-    .right-rail {
-      display: none;
-    }
+  :global(.prop-label) {
+    font-size: 0.68rem;
+    color: #78716c;
+    flex-shrink: 0;
+    min-width: 48px;
   }
 
-  @media (max-width: 900px) {
-    .shell {
-      grid-template-columns: 1fr;
-    }
+  :global(.prop-control) {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
 
-    .left-rail {
-      display: none;
-    }
+  :global(.color-input) {
+    width: 1.5rem;
+    height: 1.5rem;
+    min-width: 1.5rem;
+    border: 1px solid #e7e5e4;
+    border-radius: 4px;
+    padding: 0;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
 
-    .workspace-header,
-    .editor-stage,
-    .debug-panel {
-      padding-left: 1rem;
-      padding-right: 1rem;
-    }
+  :global(.color-input::-webkit-color-swatch-wrapper) { padding: 0; }
+  :global(.color-input::-webkit-color-swatch) { border: none; border-radius: 3px; }
 
-    .preview-layout.preview-grid {
-      grid-template-columns: 1fr;
-    }
+  :global(.prop-select) {
+    border: 1px solid #e7e5e4;
+    border-radius: 5px;
+    padding: 0.25rem 0.4rem;
+    font-size: 0.75rem;
+    background: #fff;
+    color: #292524;
+    cursor: pointer;
+    min-width: 0;
+    flex: 1;
+    max-width: 140px;
+  }
 
-    .editor-canvas {
-      padding: 1rem;
-      border-radius: 0.6rem;
-    }
+  :global(.prop-range) {
+    flex: 1;
+    max-width: 140px;
+    cursor: pointer;
+  }
+
+  :global(.prop-text-input) {
+    border: 1px solid #e7e5e4;
+    border-radius: 5px;
+    padding: 0.25rem 0.4rem;
+    font-size: 0.75rem;
+    background: #fff;
+    color: #292524;
+    min-width: 0;
+    flex: 1;
+    max-width: 140px;
+    outline: none;
+  }
+
+  :global(.prop-number) {
+    border: 1px solid #e7e5e4;
+    border-radius: 5px;
+    padding: 0.25rem 0.35rem;
+    font-size: 0.75rem;
+    background: #fff;
+    color: #292524;
+    width: 3.2rem;
+    min-width: 0;
+    outline: none;
+  }
+
+  :global(.prop-value) {
+    font-size: 0.75rem;
+    color: #292524;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  :global(.prop-grid-4) {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.2rem;
+  }
+
+  /* Button groups */
+  :global(.btn-group) {
+    display: flex;
+    gap: 0.1rem;
+    background: #f5f5f4;
+    border-radius: 5px;
+    padding: 0.1rem;
+  }
+
+  :global(.mini-btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: transparent;
+    color: #78716c;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 100ms;
+    font-size: 0.65rem;
+  }
+
+  :global(.mini-btn:hover) {
+    background: #fff;
+    color: #292524;
+  }
+
+  :global(.mini-btn.active) {
+    background: #292524;
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  }
+
+  /* Link row */
+  :global(.link-row) {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex: 1;
+    border: 1px solid #e7e5e4;
+    border-radius: 5px;
+    padding: 0.2rem 0.35rem;
+    background: #fff;
+    min-width: 0;
+  }
+
+  :global(.link-input) {
+    flex: 1;
+    border: none;
+    background: none;
+    padding: 0.1rem 0;
+    font-size: 0.72rem;
+    color: #292524;
+    outline: none;
+    min-width: 0;
+  }
+
+  :global(.link-remove) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: none;
+    background: #fef2f2;
+    color: #dc2626;
+    cursor: pointer;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  /* Preview overlay */
+  .preview-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: #fafaf9;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .preview-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1rem;
+    height: 46px;
+    background: #fff;
+    border-bottom: 1px solid #e7e5e4;
+    flex-shrink: 0;
+  }
+
+  .preview-topbar-center {
+    display: flex;
+    gap: 0.35rem;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .preview-body {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  .preview-iframe {
+    width: 100%;
+    max-width: 600px;
+    min-height: 600px;
+    border: 0;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.06);
+    transition: max-width 200ms ease;
+  }
+
+  .preview-iframe.mobile {
+    max-width: 375px;
+  }
+
+  /* Editor overrides */
+  :global(.zerosend-editor .zerosend-bubble-menu) {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid #e7e5e4;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    padding: 0.3rem;
+  }
+
+  :global(.zerosend-editor .zerosend-toolbar-button) {
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: #78716c;
+    padding: 0.3rem;
+    transition: all 100ms;
+  }
+
+  :global(.zerosend-editor .zerosend-toolbar-button:hover) {
+    background: #f5f5f4;
+    color: #292524;
+  }
+
+  :global(.zerosend-editor .zerosend-toolbar-button.active) {
+    background: #292524;
+    color: #fff;
+  }
+
+  :global(.zerosend-editor .zerosend-link-popover) {
+    background: #fff;
+    border: 1px solid #e7e5e4;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  }
+
+  :global(.zerosend-editor .zerosend-link-popover input) {
+    border: 1px solid #e7e5e4;
+    border-radius: 4px;
+  }
+
+  :global(.zerosend-editor .zerosend-link-popover button) {
+    border: 1px solid #e7e5e4;
+    border-radius: 4px;
+    background: #fff;
+  }
+
+  :global(.zerosend-editor .zerosend-color-swatch) {
+    border-color: #e7e5e4;
+    border-radius: 4px;
+  }
+
+  :global(.zerosend-editor .zerosend-editor-container) {
+    border: none !important;
+    margin-top: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
   }
 </style>

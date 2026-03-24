@@ -18,7 +18,7 @@
         "dev": "vite build --watch",
         "build": "vite build",
         "check": "svelte-check --tsconfig ./tsconfig.json",
-        "test": "vitest run"
+        "test": "bun test"
     },
     "dependencies": {
         "@tiptap/core": "^2.11.5",

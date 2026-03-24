@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "editor-example",
+      "runtimeExecutable": "/Users/__deesh_reddy__/.bun/bin/bun",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "packages/editor/example",
+      "port": 5174
+    }
+  ]
+}

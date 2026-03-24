@@ -8,6 +8,7 @@
     AllowedButtonVariant,
     ButtonAttributes,
   } from './button';
+  import tippy, { type Instance } from 'tippy.js';
 
   const BUTTON_SIZES = {
     small: { x: 24, y: 6 },
@@ -67,6 +68,10 @@
     }[attrs.borderRadius as AllowedButtonBorderRadius] ?? 'rounded-md'
   );
 
+  let buttonRef: HTMLDivElement | undefined = $state();
+  let popoverEl: HTMLDivElement | undefined = $state();
+  let tippyInstance: Instance | null = null;
+
   function selectNode(event: MouseEvent) {
     event.preventDefault();
     if (!editor.isEditable) {
@@ -85,6 +90,33 @@
       paddingLeft: next.x,
     });
   }
+
+  $effect(() => {
+    if (selected && editor.isEditable && buttonRef && popoverEl) {
+      if (!tippyInstance) {
+        tippyInstance = tippy(buttonRef, {
+          content: popoverEl,
+          interactive: true,
+          trigger: 'manual',
+          placement: 'bottom',
+          maxWidth: 320,
+          appendTo: () => document.body,
+          offset: [0, 8],
+          onHide: () => {
+            // Deselect when popover closes via outside click
+          },
+        });
+      }
+      tippyInstance.show();
+    } else if (tippyInstance) {
+      tippyInstance.hide();
+    }
+
+    return () => {
+      tippyInstance?.destroy();
+      tippyInstance = null;
+    };
+  });
 </script>
 
 <NodeViewWrapper
@@ -94,7 +126,7 @@
   draggable={editor.isEditable}
   style={`text-align: ${attrs.alignment};`}
 >
-  <div class="zerosend-button-preview" contenteditable="false">
+  <div class="zerosend-button-preview" contenteditable="false" bind:this={buttonRef}>
     <button
       class={`zerosend-button ${borderRadiusClass}`}
       type="button"
@@ -104,119 +136,99 @@
       {resolvedText}
     </button>
   </div>
+</NodeViewWrapper>
 
-  {#if selected && editor.isEditable}
-    <div class="zerosend-inspector" contenteditable="false">
-      <ButtonLabelInput
-        value={attrs.text}
-        isVariable={attrs.isTextVariable}
-        oninput={(value) => updateAttributes({ text: value })}
-        ontogglevariable={(value) => updateAttributes({ isTextVariable: value })}
-      />
+<div class="zerosend-button-popover" bind:this={popoverEl} contenteditable="false">
+  <ButtonLabelInput
+    value={attrs.text}
+    isVariable={attrs.isTextVariable}
+    oninput={(value) => updateAttributes({ text: value })}
+    ontogglevariable={(value) => updateAttributes({ isTextVariable: value })}
+  />
 
-      <label class="zerosend-field">
-        <span class="zerosend-field-label">Link</span>
+  <div class="zerosend-bp-row">
+    <input
+      class="zerosend-bp-input zerosend-bp-url"
+      type="url"
+      value={attrs.url}
+      placeholder="https://example.com"
+      oninput={(event) =>
+        updateAttributes({ url: (event.currentTarget as HTMLInputElement).value })}
+    />
+  </div>
+
+  <div class="zerosend-bp-row">
+    <div class="zerosend-bp-colors">
+      <label class="zerosend-bp-color-field">
         <input
-          class="zerosend-input"
-          type="url"
-          value={attrs.url}
-          placeholder="https://example.com"
+          type="color"
+          value={attrs.buttonColor || '#111827'}
           oninput={(event) =>
-            updateAttributes({ url: (event.currentTarget as HTMLInputElement).value })}
+            updateAttributes({
+              buttonColor: (event.currentTarget as HTMLInputElement).value,
+            })}
         />
       </label>
-
-      <div class="zerosend-grid">
-        <label class="zerosend-field">
-          <span class="zerosend-field-label">Variant</span>
-          <select
-            class="zerosend-select"
-            value={attrs.variant}
-            onchange={(event) =>
-              updateAttributes({
-                variant: (event.currentTarget as HTMLSelectElement)
-                  .value as AllowedButtonVariant,
-              })}
-          >
-            <option value="filled">Filled</option>
-            <option value="outline">Outline</option>
-          </select>
-        </label>
-
-        <label class="zerosend-field">
-          <span class="zerosend-field-label">Size</span>
-          <select
-            class="zerosend-select"
-            value={resolvedSize}
-            onchange={(event) => updateSize((event.currentTarget as HTMLSelectElement).value)}
-          >
-            <option value="small">Small</option>
-            <option value="medium">Medium</option>
-            <option value="large">Large</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="zerosend-grid">
-        <label class="zerosend-field">
-          <span class="zerosend-field-label">Alignment</span>
-          <select
-            class="zerosend-select"
-            value={attrs.alignment}
-            onchange={(event) =>
-              updateAttributes({ alignment: (event.currentTarget as HTMLSelectElement).value })}
-          >
-            <option value="left">Left</option>
-            <option value="center">Center</option>
-            <option value="right">Right</option>
-          </select>
-        </label>
-
-        <label class="zerosend-field">
-          <span class="zerosend-field-label">Radius</span>
-          <select
-            class="zerosend-select"
-            value={attrs.borderRadius}
-            onchange={(event) =>
-              updateAttributes({
-                borderRadius: (event.currentTarget as HTMLSelectElement)
-                  .value as AllowedButtonBorderRadius,
-              })}
-          >
-            <option value="sharp">Sharp</option>
-            <option value="smooth">Smooth</option>
-            <option value="round">Round</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="zerosend-grid">
-        <label class="zerosend-field">
-          <span class="zerosend-field-label">Button Color</span>
-          <input
-            class="zerosend-input zerosend-color-input"
-            type="color"
-            value={attrs.buttonColor || '#111827'}
-            oninput={(event) =>
-              updateAttributes({
-                buttonColor: (event.currentTarget as HTMLInputElement).value,
-              })}
-          />
-        </label>
-
-        <label class="zerosend-field">
-          <span class="zerosend-field-label">Text Color</span>
-          <input
-            class="zerosend-input zerosend-color-input"
-            type="color"
-            value={attrs.textColor || '#ffffff'}
-            oninput={(event) =>
-              updateAttributes({
-                textColor: (event.currentTarget as HTMLInputElement).value,
-              })}
-          />
-        </label>
-      </div>
+      <label class="zerosend-bp-color-field">
+        <input
+          type="color"
+          value={attrs.textColor || '#ffffff'}
+          oninput={(event) =>
+            updateAttributes({
+              textColor: (event.currentTarget as HTMLInputElement).value,
+            })}
+        />
+      </label>
     </div>
-  {/if}
-</NodeViewWrapper>
+
+    <select
+      class="zerosend-bp-select"
+      value={attrs.variant}
+      onchange={(event) =>
+        updateAttributes({
+          variant: (event.currentTarget as HTMLSelectElement)
+            .value as AllowedButtonVariant,
+        })}
+    >
+      <option value="filled">Filled</option>
+      <option value="outline">Outline</option>
+    </select>
+
+    <select
+      class="zerosend-bp-select"
+      value={attrs.borderRadius}
+      onchange={(event) =>
+        updateAttributes({
+          borderRadius: (event.currentTarget as HTMLSelectElement)
+            .value as AllowedButtonBorderRadius,
+        })}
+    >
+      <option value="sharp">Sharp</option>
+      <option value="smooth">Smooth</option>
+      <option value="round">Round</option>
+    </select>
+  </div>
+
+  <div class="zerosend-bp-row">
+    <select
+      class="zerosend-bp-select"
+      value={resolvedSize}
+      onchange={(event) => updateSize((event.currentTarget as HTMLSelectElement).value)}
+    >
+      <option value="small">Small</option>
+      <option value="medium">Medium</option>
+      <option value="large">Large</option>
+    </select>
+
+    <select
+      class="zerosend-bp-select"
+      value={attrs.alignment}
+      onchange={(event) =>
+        updateAttributes({ alignment: (event.currentTarget as HTMLSelectElement).value })}
+    >
+      <option value="left">Left</option>
+      <option value="center">Center</option>
+      <option value="right">Right</option>
+    </select>
+  </div>
+</div>
